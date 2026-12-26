@@ -39,7 +39,7 @@ export function Rules({ close }: { close: () => void }) {
   return <Modal title="捣红三怎么玩" close={close}>
     <div className="rules">{hong3.meta.rules.map((rule, i) =>
       <p key={rule}><strong>{['发牌与先手', '阵营与亮明', '单牌大小', '怎么压牌', '轮次与胜负'][i]}</strong>{rule}</p>)}
-      <p><strong>组局与结算</strong>同桌再来一局，从上一局最先脱局的人发牌。联机每步限时 30 秒，超时或离线由电脑代打。局末的试算分只供参考，不累计。</p>
+      <p><strong>组局与结算</strong>同桌再来一局，从上一局最先脱局的人的下家发牌。每步默认限时 20 秒，超时或离线由电脑代打。三、四人计分待定，试算分只供参考，不累计。</p>
       <p><a href="/DeskPark.LICENSE" target="_blank" rel="noreferrer">DeskPark · MIT 许可</a></p>
     </div>
   </Modal>;

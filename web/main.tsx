@@ -37,7 +37,7 @@ function Lobby({ start }: { start: (n: number) => void }) {
           <i className="glint"/><i className="glint"/><i className="glint"/>
         </div>
         <h1>捣<span>红</span>三</h1>
-        <p className="motto">红桃五先出 · 全队脱局即胜</p>
+        <p className="motto">红桃五先出 · 全队脱局结算</p>
       </div>
       <div className="choices">
         <div className="switch" role="group" aria-label="对局人数">{[3,4,5].map(i =>
@@ -90,19 +90,19 @@ function Local({ count, leave }: { count: number; leave: () => void }) {
   const [table, setTable] = useState(() => makeTable());
   function makeTable(dealer?: number) {
     return new Table(hong3, botNames.slice(0, count).map((name, i) => ({ name, isBot: i !== 0 })),
-      { dealer }, { onError: console.error });
+      { dealer }, { humanTimeoutMs: 20_000, onError: console.error });
   }
   const [, redraw] = useState(0);
   useEffect(() => {
     const unsubscribe = table.subscribe(() => redraw(x => x + 1));
-    table.start();
+    table.start(); redraw(x => x + 1);
     return () => { unsubscribe(); table.dispose(); };
   }, [table]);
-  return <Board key={matchNo} view={table.view(0)} log={table.log} leave={leave}
+  return <Board key={matchNo} deadline={table.deadlines[table.state.turn]} view={table.view(0)} log={table.log} leave={leave}
     matchNo={matchNo} seats={table.seats} auto={!!table.seats[0].auto}
     setAuto={on => table.setAuto(0, on)} act={action => table.act(0, action)}
     again={() => {
-      const dealer = table.state.finish[0];
+      const dealer = (table.state.finish[0] + 1) % count;
       setMatchNo(matchNo + 1);
       setTable(makeTable(dealer));
     }}/>;

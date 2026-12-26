@@ -41,7 +41,7 @@ export interface ServerConfig {
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
-  turnTimeoutMs: 30_000,
+  turnTimeoutMs: 20_000,
   seatGraceMs: 120_000,
   roomIdleMs: 15 * 60_000,
 };
@@ -73,7 +73,7 @@ class Room {
   status: RoomSnapshot['status'] = 'waiting';
   matchNo = 0;
   lastActive = Date.now();
-  private samePlayers = true;
+  private nextDealer?: number;
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -171,8 +171,7 @@ class Room {
       // 托管只用于当前局。重新发牌后由真人自己决定是否继续托管。
       if (st.kind === 'human') st.auto = false;
     });
-    const dealer = this.samePlayers && this.table?.isOver() ? this.table.state.finish[0] : undefined;
-    this.samePlayers = true;
+    const dealer = this.nextDealer;
     this.dispose();
     const tableSeats: TableSeat[] = this.seats.map((s) => ({
       name: s.name ?? '玩家',
@@ -194,6 +193,7 @@ class Room {
     this.unsubscribe = this.table.subscribe(() => {
       this.lastActive = Date.now();
       if (this.table?.isOver() && this.status === 'playing') {
+        this.nextDealer = (this.table.state.finish[0] + 1) % this.seats.length;
         this.status = 'finished';
         this.broadcastRoom();
       }
@@ -205,9 +205,8 @@ class Room {
     return null;
   }
 
-  /** 换人后不继承发牌位，也不把上一局手牌发给新入座者。 */
+  /** 换人后保留房间发牌位，不把上一局手牌发给新入座者。 */
   changePlayers(): void {
-    this.samePlayers = false;
     if (this.status === 'finished') {
       this.dispose();
       this.status = 'waiting';

@@ -15,7 +15,7 @@ interface Board {
   finish: number[];
   heart: number | null; // ♥3 实际打出时才公开
   diamond: number | null;
-  winner: 'red' | 'other' | null;
+  winner: 'red' | 'other' | 'draw' | null;
 }
 
 export interface State extends Board {
@@ -59,7 +59,7 @@ function isRed(state: State, seat: number): boolean {
 }
 
 /**
- * RULES §9 尚未确定公式。仅用于结算页试算，不影响胜负，不累计。
+ * 三四人 尚未确定公式。仅用于结算页试算，不影响胜负，不累计。
  * 各对敌方座位单独结算，胜者先走完时多计一份，未脱局者排在最后。
  */
 export function estimateScores(state: State): number[] | null {
@@ -68,6 +68,17 @@ export function estimateScores(state: State): number[] | null {
   const weight = (i: number) => i === state.heartOwner ? 3 : i === state.diamond ? 2 : 1;
   const place = (i: number) => state.finish.includes(i) ? state.finish.indexOf(i) : Infinity;
   const won = (i: number) => isRed(state, i) === (state.winner === 'red');
+  if (state.winner === 'draw') return scores;
+  if (scores.length === 5) {
+    if (state.heartOwner === state.diamond) {
+      return scores.map((_, i) => state.winner === 'red'
+        ? (isRed(state, i) ? 8 : -2) : (isRed(state, i) ? -4 : 1));
+    }
+    const units = (i: number) => i === state.heartOwner ? 2 : 1;
+    const base = state.hands.reduce((sum, hand, i) =>
+      sum + (!won(i) && hand.length ? units(i) : 0), 0);
+    return scores.map((_, i) => (won(i) ? base : -base) * units(i));
+  }
   for (const winner of scores.keys()) {
     if (!won(winner)) continue;
     for (const loser of scores.keys()) {
@@ -144,7 +155,7 @@ function apply(state: State, seat: number, action: Action): State {
     next.finish = [...state.finish, seat];
     const red = isRed(next, seat);
     if (hands.every((hand, i) => !hand.length || isRed(next, i) !== red)) {
-      next.winner = red ? 'red' : 'other';
+      next.winner = hands.length === 5 && isRed(next, next.finish[0]) !== red ? 'draw' : red ? 'red' : 'other';
       return next;
     }
   }
@@ -190,21 +201,21 @@ function describe(prev: State, next: State, seat: number, action: Action): PlayL
   const lines: PlayLogLine[] = [{ seat, text }];
   if (next.finish.length > prev.finish.length) lines.push({ seat, text: `第 ${next.finish.length} 位脱局` });
   if (next.round !== prev.round) lines.push({ seat: null, text: `第 ${next.round} 轮` });
-  if (next.winner) lines.push({ seat: null, text: next.winner === 'red' ? '红桃三阵营胜' : '对方阵营胜' });
+  if (next.winner) lines.push({ seat: null, text: next.winner === 'draw' ? '平局' : next.winner === 'red' ? '红桃三阵营胜' : '对方阵营胜' });
   return lines;
 }
 
 export const hong3: GameDefinition<State, Action, View, Options> = {
   meta: {
     id: 'hong3', name: '捣红三', nameEn: 'Attack the Three of Hearts', category: 'poker',
-    tagline: '红桃五先出，阵营全员脱局即胜',
+    tagline: '红桃五先出，阵营全员脱局即结算',
     minPlayers: 3, maxPlayers: 5, defaultPlayers: 4, botDelayMs: [550, 900],
     rules: [
       '一副 54 张牌逆时针发完。持 ♥5 者先出，第一手必须带 ♥5。',
       '三人局 ♥3 独自一方。四、五人局 ♦3 开局亮明，与 ♥3 一方，双三同人则单独一方。♥3 打出才亮明。',
       '单张从小到大为 5 至 A、2、普通 3、4、♥3、小王、大王。♦3 在三人局等同普通 3，四人局介于普通 3 和 4 之间，五人局介于 4 和 ♥3 之间。',
       '只出单张、对子和炸弹。同型需更大，任何对 3 都小于对 4。炸弹可压普通牌，三张炸小于四张炸，双王最大。同级比点数。',
-      '可以跳过后再跟。其余人全过，最后出牌者开新轮，若已脱局则由下一位仍在局者开新轮。任一阵营全员脱局即胜。',
+      '可以跳过后再跟。其余人全过，最后出牌者开新轮，若已脱局则由下一位仍在局者开新轮。任一阵营全员脱局即结算。五人首位脱局者若属另一方则平局，否则全脱方胜。',
     ],
   },
   defaultOptions: {},

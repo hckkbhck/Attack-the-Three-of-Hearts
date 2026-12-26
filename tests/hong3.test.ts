@@ -237,7 +237,7 @@ test('V4.2、V9.3 · 双三在同一人手中，1 对 3 和 1 对 4 都可单人
     const state = step(board(...['♥3 ♦3', '♠6', '♠7', '♠8', '♠9'].slice(0, n)), '♥3 ♦3');
     assert.equal(state.winner, 'red');
     assert.deepEqual(hong3.view(state, null).redSeats, [0]);
-    assert.equal(estimateScores(state)![0], 9 * (n - 1));
+    assert.equal(estimateScores(state)![0], n === 5 ? 8 : 9 * (n - 1));
   }
 });
 
@@ -278,13 +278,13 @@ for (const n of [3, 4, 5]) {
         assert.equal(v.counts.reduce((a, b) => a + b, 0) + played.size, 54);
         const redOut = next.hands.every((h, i) => !red[i] || !h.length);
         const otherOut = next.hands.every((h, i) => red[i] || !h.length);
-        assert.equal(next.winner, redOut ? 'red' : otherOut ? 'other' : null);
+        assert.equal(next.winner, n === 5 && (redOut || otherOut) && red[next.finish[0]] !== redOut ? 'draw' : redOut ? 'red' : otherOut ? 'other' : null);
       }
       const result = table.view(null);
       assert.equal(result.scores!.reduce((a, b) => a + b, 0), 0);
       assert.equal(result.redSeats!.length, redCount);
       assert.deepEqual(result.redSeats!.map(i => red[i]), Array(redCount).fill(true));
-      assert.equal(setup(n, seed + 1, result.finish[0]).dealer, result.finish[0]);
+      assert.equal(setup(n, seed + 1, (result.finish[0] + 1) % n).dealer, (result.finish[0] + 1) % n);
       outcomes.add(`${redCount}-${result.winner}`);
       table.dispose();
     }
@@ -292,3 +292,18 @@ for (const n of [3, 4, 5]) {
     if (n !== 3) assert.ok(outcomes.has('2-red') && outcomes.has('2-other'));
   });
 }
+
+test('五人平局立即终止，已脱局败方也扣分，双三败固定扣四', () => {
+  const draw = step(step(step(board('♠5','♦3','♥3','♠6','♠7'),'♠5'),'♦3'),'♥3');
+  assert.equal(draw.winner, 'draw');
+  assert.deepEqual(hong3.activeSeats(draw), []);
+  assert.ok(hong3.isOver(draw));
+  assert.deepEqual(estimateScores(draw), [0,0,0,0,0]);
+  const ordinary = step(step(step(board('♠5','♠6','♠7','♥3','♦3'),'♠5'),'♠6'),'♠7');
+  assert.deepEqual(estimateScores(ordinary), [3,3,3,-6,-3]);
+  const solo = step(step(step(step(board('♠5','♠6','♠7','♠8','♥3 ♦3'),'♠5'),'♠6'),'♠7'),'♠8');
+  assert.deepEqual(estimateScores(solo), [1,1,1,1,-4]);
+  const red = step(board('♦3','♠5','♥3','♠6','♠7'),'♦3');
+  const lead = step(step(step(step(red))));
+  assert.deepEqual(estimateScores(step(step(lead,'♠5'),'♥3')), [2,-2,4,-2,-2]);
+});

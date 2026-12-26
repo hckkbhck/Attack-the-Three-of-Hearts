@@ -138,7 +138,7 @@ for (const n of [3, 4, 5]) {
         const nextRoom = await host.receive('room', m => m.room.matchNo === 2);
         assert.equal(nextRoom.room.seats[0].auto, false);
         const next = await host.receive('game', m => m.matchNo === 2);
-        assert.equal(next.view.dealer, finish[0]);
+        assert.equal(next.view.dealer, (finish[0] + 1) % n);
         assert.equal(next.version, 0);
         assert.equal(next.view.heart, null);
         await host.send({ t: 'act', matchNo: 1, version: 0, action: { type: 'pass' } });

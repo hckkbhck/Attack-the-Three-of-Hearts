@@ -34,7 +34,7 @@ export function readStats(): { games: number; wins: number } {
 }
 
 function Result({ view: v, seats, again, leave, code, matchNo }: Props) {
-  const won = (i: number) => v.redSeats!.includes(i) === (v.winner === 'red');
+  const won = (i: number) => v.winner !== 'draw' && v.redSeats!.includes(i) === (v.winner === 'red');
   const mine = v.seat === null ? null : won(v.seat);
   const recorded = useRef(false);
   useEffect(() => {
@@ -48,11 +48,11 @@ function Result({ view: v, seats, again, leave, code, matchNo }: Props) {
       if (code) sessionStorage.setItem('hong3.last', key);
     } catch { /* 不影响结算 */ }
   }, [code, matchNo, mine]);
-  return <Modal title={mine === null ? '本局结束' : mine ? '你们赢了！' : '惜败，再接再厉'}>
+  return <Modal title={v.winner === 'draw' ? '平局' : mine === null ? '本局结束' : mine ? '你们赢了！' : '惜败，再接再厉'}>
     <section data-testid="result" className="result">
-      <p>{v.winner === 'red' ? '红桃三阵营' : '普通阵营'}全员脱局，获得胜利</p>
+      {v.winner === 'draw' ? <p>首位脱局者所在阵营尚未全员脱局，全员零分</p> : <p>{v.winner === 'red' ? '红桃三阵营' : '普通阵营'}全员脱局，获得胜利</p>}
       <table>
-        <thead><tr><th>玩家</th><th>阵营</th><th>脱局</th><th>试算分</th></tr></thead>
+        <thead><tr><th>玩家</th><th>阵营</th><th>脱局</th><th>{seats.length === 5 ? '本局分' : '试算分'}</th></tr></thead>
         <tbody>{seats.map((s, i) => <tr key={i} className={won(i) ? 'won' : ''}>
           <td>{i === v.seat ? '我' : s.name}</td>
           <td>{v.redSeats!.includes(i) ? (v.redSeats!.length === 1 && v.diamond === i ? '♥3 ♦3' :
@@ -61,10 +61,10 @@ function Result({ view: v, seats, again, leave, code, matchNo }: Props) {
           <td>{won(i) ? '+' : ''}{v.scores![i]}</td>
         </tr>)}</tbody>
       </table>
-      <details><summary>积分公式待定，试算分不累计</summary>
+      {seats.length === 5 ? <p>败方未脱局人数为基础分，♥3 算两人。全队同加或同扣，♥3 得失翻倍。双三单打胜得 8 分，其余各扣 2 分，败扣 4 分，其余各得 1 分。平局全零。</p> : <details><summary>积分公式待定，试算分不累计</summary>
         双方每对玩家单独结算。♥3、♦3、普通玩家的权重分别为 3、2、1，双三同人取 3。
         权重相乘后，胜方更早脱局乘 3，否则乘 2。胜方加分，负方等额扣分。
-      </details>
+      </details>}
       {!again && <p>等待房主开始下一局…</p>}
       <div className="actions">
         <button className="secondary" onClick={leave}>返回大厅</button>
