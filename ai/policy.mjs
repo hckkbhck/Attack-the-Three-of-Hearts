@@ -40,6 +40,7 @@ export function choose(o, style, random = 0) {
   if (style === 'random') return Math.floor(random*a.length);
   if (a.length === 1) return 0;
   if (typeof style !== 'string') {
+    if (style.length >= 40) return rankMove(o,style);
     const scores = a.map(m => dot(style,features(o,m)));
     return scores.indexOf(Math.max(...scores));
   }
@@ -62,4 +63,38 @@ export function resolve(o,id) {
   const fallback = !Number.isInteger(id) || !o.actions[id] || id < 0;
   const index = fallback ? choose(o,'rule') : id;
   return {index, fallback, action:o.actions[index]};
+}
+
+// Residual policy around the legal-play priorities. The optimizer never sees
+// a deal, seat identity, final board, or any other hand.
+function rankMove(o,weights) {
+  const a=o.actions;
+  if (a[0].ids.length===o.hand.length) return 0;
+  const friendly=ally(o);
+  if (friendly && o.counts[o.last.seat]>0) return a.length-1;
+  const leading=!o.last;
+  const few=o.hand.length<=4;
+  const urgency=o.counts.some((n,i)=>i!==o.seat && n===1);
+  const pass=leading ? -Infinity : -8;
+  const scores=a.map(m=>{
+    if (!m.ids) return pass;
+    const cards=m.ids.map(id=>o.hand.find(c=>c.id===id));
+    const p=pattern(cards,5);
+    const group=o.hand.filter(c=>cards[0].suit==='J'?c.suit==='J':c.rank===cards[0].rank);
+    const split=cards.length<group.length;
+    const bomb=p.kind==='bomb', pair=p.kind==='pair';
+    const broken=split && pattern(group,5).kind==='bomb';
+    const power=(p.value-5)/15;
+    const base=-power-(broken?6:bomb?4:split?2:0);
+    const x=[1,power,+pair,+bomb,+split,+broken,+cards.some(isHeartThree),+(power>=.8)];
+    const context=[1,+leading,+few,+urgency,+friendly];
+    if(weights.length>=80) context.push(+o.finish.length>0?1:0,
+      +(o.heart===null),+(o.diamond===o.seat || o.heart===o.seat || o.hand.some(isHeartThree)),
+      +!!(o.last && o.counts[o.last.seat]<=2),+(o.hand.length===2));
+    let s=base;
+    for(let j=0;j<context.length;j++) if(context[j])
+      for(let k=0;k<8;k++) s+=weights[j*8+k]*x[k];
+    return s;
+  });
+  return scores.indexOf(Math.max(...scores));
 }

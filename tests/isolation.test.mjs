@@ -16,7 +16,7 @@ test('hidden heart moves without changing observation, legal ids or policy', () 
     s.heartOwner=i;
     assert.deepEqual(observe(s),o);
     assert.deepEqual(Object.keys(o).sort(),'actions counts diamond finish hand heart last opening round seat'.split(' '));
-    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1)])
+    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1),Array(40).fill(1),Array(80).fill(1)])
       assert.equal(choose(o,style),choose(observe(s),style));
     for(const id of [-1,'0',null,Infinity,o.actions.length]) {
       const r=resolve(o,id);
@@ -28,4 +28,23 @@ test('hidden heart moves without changing observation, legal ids or policy', () 
     checked++;
   }
   assert.ok(checked>50);
+});
+
+import { requestAction } from '../ai/teacher.mjs';
+test('teacher protocol rejects stale turns, secrets, malformed ids and timeouts',async()=>{
+  const s=hong3.setup({players:Array(5).fill({}),options:{},seed:42});
+  const o=observe(s);
+  const next=hong3.apply(s,s.turn,o.actions[0]);
+  const history=[{seat:s.turn,round:1,action:o.actions[0],secret:s.hands}];
+  let sent;
+  const r=await requestAction(next,history,async json=>{sent=JSON.parse(json);return 0},()=>true);
+  assert.deepEqual(sent,{...observe(next),history:[{seat:s.turn,round:1,ids:o.actions[0].ids}]});
+  assert.equal(r.fallback,false);
+  for(const [fn,reason] of [[()=>new Promise(()=>{}),'timeout'],[()=>-1,'invalid'],[()=>{throw Error()},'failure']]) {
+    const result=await requestAction(next,history,fn,()=>true,5);
+    assert.equal(result.reason,reason);
+    assert.ok(result.fallback);
+    assert.equal(hong3.validate(next,next.turn,result.action),null);
+  }
+  assert.deepEqual(await requestAction(next,history,()=>0,()=>false),{stale:true});
 });
