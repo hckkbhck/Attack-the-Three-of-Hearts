@@ -1,0 +1,65 @@
+import { hong3, legalPlays } from '../engine/hong3.ts';
+import { isHeartThree, pattern } from '../engine/hong3/cards.ts';
+import { Rng } from '../engine/core/rng.ts';
+
+// Only the referee calls this. No terminal observations or state references.
+export function observe(state) {
+  if (state.hands.length !== 5 || state.winner) throw Error('expected active five-seat game');
+  const v = hong3.view(state, state.turn);
+  const { seat, hand, counts, last, round, heart, diamond, finish, opening } = v;
+  const actions = legalPlays(v).map(ids => ({type:'play', ids}));
+  if (last) actions.push({type:'pass'});
+  return { seat, hand, counts, last, round, heart, diamond, finish, opening, actions };
+}
+
+export function ally(o) {
+  const heart = o.heart ?? (o.hand.some(isHeartThree) ? o.seat : null);
+  const red = i => i === heart || i === o.diamond;
+  return Boolean(o.last && heart !== null && red(o.seat) === red(o.last.seat));
+}
+
+export function features(o, a) {
+  const cards = (a.ids ?? []).map(id => o.hand.find(c => c.id === id));
+  const p = pattern(cards, 5);
+  const split = p && o.hand.filter(c => cards[0].suit === 'J'
+    ? c.suit === 'J' : c.rank === cards[0].rank).length > cards.length;
+  return [+!p, +(!p && ally(o)), +(cards.length === o.hand.length),
+    cards.length / 4, (p?.value ?? 0) / 20, +(p?.kind === 'bomb'),
+    +!!split, +cards.some(isHeartThree), +(p?.kind === 'pair'),
+    +(!p && o.last && o.counts[o.last.seat] <= 1),
+    +(!p && o.hand.length <= 2)];
+}
+
+export const dot = (w,x) => x.reduce((s,v,i) => s + w[i]*v,0);
+export function choose(o, style, random = 0) {
+  const a = o.actions;
+  if (style === 'rule') {
+    const move = hong3.bot({...o, turn:o.seat},o.seat,new Rng(0));
+    return a.findIndex(m => JSON.stringify(m) === JSON.stringify(move));
+  }
+  if (style === 'random') return Math.floor(random*a.length);
+  if (a.length === 1) return 0;
+  if (typeof style !== 'string') {
+    const scores = a.map(m => dot(style,features(o,m)));
+    return scores.indexOf(Math.max(...scores));
+  }
+  if (a[0].ids.length === o.hand.length) return 0;
+  if (style === 'coop' && ally(o)) return a.length-1;
+  if (style === 'safe' && o.last && features(o,a[0])[5]) return a.length-1;
+  if (style === 'safe') return 0;
+  const score = a.map(m => {
+    if (!m.ids) return -100;
+    const x = features(o,m);
+    if (style === 'attack') return x[4]+x[5];
+    if (style === 'rush') return x[3];
+    return x[3] - x[5] - x[6] - x[4]/10;
+  });
+  return score.indexOf(Math.max(...score));
+}
+
+// Synchronous verification after the referee checks turn version.
+export function resolve(o,id) {
+  const fallback = !Number.isInteger(id) || !o.actions[id] || id < 0;
+  const index = fallback ? choose(o,'rule') : id;
+  return {index, fallback, action:o.actions[index]};
+}

@@ -6,9 +6,9 @@
   "type": "module",
   "engines": { "node": ">=22.14" },
   "scripts": {
-    "start": "npm run build && tsx server/main.ts",
+    "start": "npm run build && node --import tsx server/main.ts",
     "build": "node build.mjs",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test && npm run build",
     "test:browser": "node tests/browser.mjs"
