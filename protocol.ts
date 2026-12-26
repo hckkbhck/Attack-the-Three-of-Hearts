@@ -6,7 +6,7 @@ import type { View } from './engine/hong3';
  * 服务器是权威方：客户端只发送"意图"（动作），服务器校验后推送各座位各自的视图。
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type SeatKind = 'empty' | 'human' | 'bot';
 

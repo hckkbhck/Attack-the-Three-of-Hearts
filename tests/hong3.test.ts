@@ -307,3 +307,21 @@ test('五人平局立即终止，已脱局败方也扣分，双三败固定扣�
   const lead = step(step(step(step(red))));
   assert.deepEqual(estimateScores(step(step(lead,'♠5'),'♥3')), [2,-2,4,-2,-2]);
 });
+
+test('托管与重连不重置截止时间，迟到动作被拒绝', () => {
+  const t = new Table(hong3, players(5).map(p=>({...p,isBot:false})), {}, {humanTimeoutMs:20000});
+  t.start();
+  const seat=t.state.turn;
+  const due=t.deadlines[seat];
+  assert.ok(due>Date.now()+19000 && due<=Date.now()+20000);
+  t.deadlines[seat]=due-5000;
+  t.setAuto(seat,true);
+  t.setAuto(seat,false);
+  t.setConnected(seat,false);
+  t.setConnected(seat,true);
+  assert.equal(t.deadlines[seat],due-5000);
+  t.deadlines[seat]=Date.now()-1;
+  assert.equal(t.act(seat,t.botAction(seat)),'已超时');
+  assert.equal(t.version,0);
+  t.dispose();
+});

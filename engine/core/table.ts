@@ -120,6 +120,7 @@ export class Table<G extends AnyGame = AnyGame> {
   /** 执行一个动作，成功返回 null，失败返回错误提示。 */
   act(seat: Seat, action: unknown): string | null {
     if (this.disposed) return '牌桌已关闭';
+    if (Date.now() >= this.deadlines[seat]) return '已超时';
     if (this.def.isOver(this.state)) return '本场已结束';
     if (seat !== SYSTEM_SEAT && !this.def.activeSeats(this.state).includes(seat)) {
       return '还没轮到你';
@@ -155,7 +156,7 @@ export class Table<G extends AnyGame = AnyGame> {
     const s = this.seats[seat];
     if (!s || !!s.auto === auto) return;
     s.auto = auto;
-    this.clearSeatTimer(seat);
+    this.clearSeatTimer(seat, true);
     this.schedule(null);
     this.emit();
   }
@@ -164,7 +165,7 @@ export class Table<G extends AnyGame = AnyGame> {
     const s = this.seats[seat];
     if (!s || s.connected === connected) return;
     s.connected = connected;
-    this.clearSeatTimer(seat);
+    this.clearSeatTimer(seat, true);
     this.schedule(null);
     this.emit();
   }
@@ -173,7 +174,7 @@ export class Table<G extends AnyGame = AnyGame> {
     const s = this.seats[seat];
     if (!s) return;
     Object.assign(s, patch);
-    this.clearSeatTimer(seat);
+    this.clearSeatTimer(seat, true);
     this.schedule(null);
     this.emit();
   }
@@ -225,11 +226,11 @@ export class Table<G extends AnyGame = AnyGame> {
     return !s || s.isBot || !!s.auto || s.connected === false;
   }
 
-  private clearSeatTimer(seat: Seat): void {
+  private clearSeatTimer(seat: Seat, keepDeadline = false): void {
     const t = this.seatTimers.get(seat);
     if (t) clearTimer(t);
     this.seatTimers.delete(seat);
-    delete this.deadlines[seat];
+    if (!keepDeadline) delete this.deadlines[seat];
   }
 
   /**
@@ -263,6 +264,7 @@ export class Table<G extends AnyGame = AnyGame> {
     for (const seat of active) {
       if (this.seatTimers.has(seat)) continue;
       let delay: number | null = null;
+      if (this.config.humanTimeoutMs) this.deadlines[seat] ??= Date.now() + this.config.humanTimeoutMs;
       if (this.isAutomated(seat)) {
         const s = this.seats[seat];
         if (s?.isBot) {
@@ -273,9 +275,9 @@ export class Table<G extends AnyGame = AnyGame> {
         }
       } else if (this.config.humanTimeoutMs) {
         delay = this.config.humanTimeoutMs;
-        this.deadlines[seat] = Date.now() + delay;
       }
       if (delay === null) continue;
+      if (this.deadlines[seat]) delay = Math.max(0, Math.min(delay, this.deadlines[seat] - Date.now()));
       const timer = setTimer(() => {
         this.seatTimers.delete(seat);
         delete this.deadlines[seat];
