@@ -4,7 +4,8 @@ import { Table } from '../engine/core/table';
 import { createDeck } from '../engine/core/cards';
 import { hong3 } from '../engine/hong3';
 import { withCandidate } from '../ai/policy.mjs';
-import checkpoint from '../ai/v4.json';
+import v4 from '../ai/v4.json';
+import v5 from '../ai/v5.json';
 import { cleanPlayerName, normalizeRoomCode, type RoomSnapshot } from '../protocol';
 import { useOnline, online } from './online';
 import { PlayingCard } from './components/PlayingCard';
@@ -14,7 +15,9 @@ import { Board, readStats } from './Board';
 import './components/components.css';
 import './style.css';
 
-const experiment = new URLSearchParams(location.search).get("ai") === "candidate";
+const mode = new URLSearchParams(location.search).get('ai');
+const experiment = mode === 'candidate' || mode === 'v4' || mode === 'v5';
+const checkpoint = mode === 'v4' ? v4 : v5;
 const botNames = ['我', '橘子', '团团', '小青', '豆包'];
 const hero = ['S4', 'D3', 'H3', 'H5'].map(code =>
   createDeck().find(card => card.suit + card.rank === code)!);

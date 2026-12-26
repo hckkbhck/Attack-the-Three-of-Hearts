@@ -4,7 +4,8 @@ import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { game } from '../ai/referee.mjs';
 
-const model=JSON.parse(readFileSync('ai/v4.json'));
+const version=Number(process.env.MODEL_VERSION||5);
+const model=JSON.parse(readFileSync('ai/v'+version+'.json'));
 const browser=await chromium.launch(process.env.CHROME_PATH
   ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'});
 try {
@@ -19,7 +20,7 @@ try {
     const native=window.setTimeout.bind(window);
     window.setTimeout=(fn,delay,...args)=>native(fn,delay>=550 && delay<=900?8:delay,...args);
   },seed);
-  await page.goto((process.env.GAME_URL||'http://127.0.0.1:4173')+'/?ai=candidate');
+  await page.goto((process.env.GAME_URL||'http://127.0.0.1:4173')+'/?ai='+(process.env.MODEL_VERSION?'v'+version:'candidate'));
   await button('5 人').click();
   await page.getByText('五人人机 · 训练版 v'+model.version).waitFor();
   await button('开始人机局').click();
