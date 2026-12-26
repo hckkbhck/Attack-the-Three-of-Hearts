@@ -168,6 +168,8 @@ class Room {
     if (humans === 0) return '至少需要一名玩家';
     this.seats.forEach((st, idx) => {
       if (st.kind === 'empty') this.seats[idx] = botSeat(idx);
+      // 托管只用于当前局。重新发牌后由真人自己决定是否继续托管。
+      if (st.kind === 'human') st.auto = false;
     });
     const dealer = this.samePlayers && this.table?.isOver() ? this.table.state.finish[0] : undefined;
     this.samePlayers = true;
