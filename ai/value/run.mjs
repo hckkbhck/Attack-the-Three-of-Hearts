@@ -51,12 +51,11 @@ const seats=Array.from({length:5},(_,seat)=>{
 const stream=createGzip({level:1});
 const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}));
 const rows=[],examples=[];
+const latency=new Map(specs.map(spec=>[spec,[]]));
 let games=0,steps=0,deals=0;
 const begin=performance.now();
 const limit=league||['scale','extend'].includes(set)?3:2;
-function make(initial,index,spec) {
-  const {seat,pool,styles}=league?lineup(index,spec,set==='wave2'):legacyLineup(index,spec);
-  function legacyLineup(index,spec) {
+function legacyLineup(index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
   const styles=Array(5).fill('rule');
@@ -64,7 +63,9 @@ function make(initial,index,spec) {
   if(pool===3) styles[(seat+3)%5]='B';
   styles[seat]=spec==='explore' && set==='pilot'?'pilot':spec;
   return {seat,pool,styles};
-  }
+}
+function make(initial,index,spec) {
+  const {seat,pool,styles}=league?lineup(index,spec,set==='wave2'):legacyLineup(index,spec);
   return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
@@ -81,6 +82,7 @@ function apply(g,o,move) {
     g.pending=null;
   }
   if(seat===g.seat) {
+    if(league && !train) latency.get(g.spec).push(move.us);
     m.moves++;
     m.us+=move.us;
     m.changed+=Number(!!move.changed);
@@ -172,6 +174,7 @@ try {
   const stats={set,deals,games,steps,examples:examples.length,seconds:(performance.now()-begin)/1000};
   writeFileSync(prefix+'.stats.json',JSON.stringify(stats),{flag:'wx'});
   writeFileSync(prefix+(train?'.samples':'.rows'),JSON.stringify(train?examples:rows),{flag:'wx',mode:0o600});
+  if(league && !train) writeFileSync(prefix+'.latency',JSON.stringify(Object.fromEntries(latency)),{flag:'wx',mode:0o600});
   console.log(stats);
 } finally {
   for(const {proc} of seats) proc.stdin.end();

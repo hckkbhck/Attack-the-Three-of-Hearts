@@ -33,3 +33,14 @@ test('league: public-only options remain legal, no experimental features leak in
   }
   for(const k of ['pool','hands','scores','seed','winner','future']) assert.throws(()=>wire({...o,[k]:0},m,'C'));
 });
+
+test('a non-improving model preserves its frozen reference in eligible states',()=>{
+  const deck=createDeck();
+  const o={seat:0,hand:['♠8','♠J','♠4'].map(label=>deck.find(c=>cardLabel(c)===label)),
+    counts:[3,1,2,3,4],round:1,heart:3,diamond:3,opening:false,last:null,finish:[]};
+  o.actions=legalPlays({...o,turn:0}).map(ids=>({type:'play',ids}));
+  const m=memory(),models={C:{trees:[],features:68,bias:0,margin:.12},previous:{trees:[],bias:-1,margin:.16}};
+  const expected=play(o,m,'C',models).i;
+  assert.equal(play(o,m,'previous',models).i,expected);
+  assert.equal(play(o,m,'explore',models).i,expected);
+});

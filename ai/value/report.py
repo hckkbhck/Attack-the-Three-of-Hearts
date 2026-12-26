@@ -12,6 +12,8 @@ def interval(d):
 
 for tag in sys.argv[2:]:
     stats = json.loads((root/f'{tag}.stats.json').read_text())
+    league=stats['set'] in ('smoke4','tune1','tune2','holdout')
+    pools=['allC','allB','allV5','mixedRule','mixedC'] if league else ['rule','rule','mixedV5','mixedB']
     data = [r for i in range(4) for r in json.loads((root/f'{tag}-{i}.rows').read_text())]
     print(f"## {tag} · {stats['deals']} 副 · {stats['games']} 局 · {stats['wallSeconds']:.2f} 秒\n")
     for j,spec in enumerate(stats['specs']):
@@ -32,8 +34,8 @@ for tag in sys.argv[2:]:
                   '，胜率 '+interval([(r['score']>0)-(b['score']>0) for r,b in zip(rows,old)])+'。\n')
         print('|组别|胜|平|负|胜率|均分|可让|让牌|接手|接手出完|漏收|非法|决策|改动|微秒|')
         print('|---'*15+'|')
-        for key in ['all','heart','diamond','solo','ordinary','vsSolo','rule','mixedV5','mixedB',0,1,2,3,4]:
-            g=[r for r in rows if key in ['all',r['role'],r['seat'],['rule','rule','mixedV5','mixedB'][r['pool']]]]
+        for key in ['all','heart','diamond','solo','ordinary','vsSolo',*dict.fromkeys(pools),0,1,2,3,4]:
+            g=[r for r in rows if key in ['all',r['role'],r['seat'],pools[r['pool']]]]
             if not g: continue
             total=lambda k:sum(r[k] for r in g)
             w=sum(r['score']>0 for r in g)
