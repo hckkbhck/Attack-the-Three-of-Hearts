@@ -8,15 +8,17 @@ from sklearn.ensemble import GradientBoostingRegressor
 
 root = Path(sys.argv[1])
 phase = sys.argv[2]
-assert phase in ('pilot', 'scale')
+assert phase in ('pilot', 'scale', 'extend')
 samples = []
-for batch in [phase]:
+for batch in (['scale','extend'] if phase=='extend' else [phase]):
     for part in range(4):
         samples.extend(json.loads((root / f'{batch}-{part}.samples').read_text()))
 X = np.asarray([s[0] for s in samples], dtype=np.float32)
 assert X.shape == (len(samples), 54 if phase == "pilot" else 68) and np.isfinite(X).all()
 score, win, control, close = np.asarray([s[1:] for s in samples]).T
 for name, reward in [('value', score+3*win), ('team', score+3*win+.45*control+.75*close)]:
+    if phase=='extend' and name!='team':
+        continue
     start = time.perf_counter()
     g = GradientBoostingRegressor(n_estimators=56 if phase=='pilot' else 96,
         learning_rate=.065, max_depth=3 if phase=='pilot' else 4,

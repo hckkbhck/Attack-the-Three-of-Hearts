@@ -6,7 +6,7 @@ import {createDeck,sortCards} from '../../engine/core/cards.ts';
 import {singleValue,isHeartThree,isHeartFive} from '../../engine/hong3/cards.ts';
 import assert from 'node:assert/strict';
 
-export const sizes={smoke:40,pilot:4000,dev1:1500,scale:46000,dev2:4000,final:12000};
+export const sizes={smoke:40,pilot:4000,dev1:1500,scale:46000,dev2:4000,final:12000,extend:54000,replicate:8000};
 const deck=createDeck();
 export function start([dealer,ids]) {
   assert.ok(ids.length===54 && new Set(ids).size===54);
@@ -17,9 +17,10 @@ export function start([dealer,ids]) {
     heart:null,diamond:hands.findIndex(a=>a.some(c=>c.rank===3&&c.suit==='D')),
     heartOwner:hands.findIndex(a=>a.some(isHeartThree)),winner:null};
 }
-export async function freeze(dir) {
+export async function freeze(dir,extra=false) {
   const seen=new Set();
   for(const [name,n] of Object.entries(sizes)) {
+    if(extra!==['extend','replicate'].includes(name)) continue;
     const stream=createWriteStream(dir+'/'+name+'.private',{flags:'wx',mode:0o600});
     for(let i=0;i<n;i++) {
       const ids=deck.map(c=>c.id);

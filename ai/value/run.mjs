@@ -19,7 +19,7 @@ const [dir,set,tag,...specs]=process.argv.slice(2);
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(set==='smoke'||train===['pilot','scale'].includes(set));
+assert.ok(set==='smoke'||train===['pilot','scale','extend'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -42,7 +42,7 @@ const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}
 const rows=[],examples=[];
 let games=0,steps=0,deals=0;
 const begin=performance.now();
-const limit=set==='scale'?3:2;
+const limit=['scale','extend'].includes(set)?3:2;
 function make(initial,index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
