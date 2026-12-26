@@ -37,6 +37,7 @@ for await(const raw of createInterface({input:createReadStream(file).pipe(create
     }
   }
   if(h===undefined||d===undefined) continue;
+  if(left.some((n,i)=>n>0 && [h,d].includes(i)===[h,d].includes(first))) continue; // exclude draws
   const solo=h===d && first===h;
   const key=solo?'solo':'transfer';
   if(!solo && (failed==null || [h,d].includes(first)===[h,d].includes(log[failed].s))) continue;
