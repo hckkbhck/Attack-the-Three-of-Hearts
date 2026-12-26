@@ -45,7 +45,25 @@ function actionVector(a) {
     a.rest,a.high,+a.pairLeft,+a.reveal];
 }
 
-export function candidates(o,m,base) {
+// Aggregate only cards still unseen. Never allocate them to individual seats.
+export function pressure(o,m) {
+  const ranks=Array(18).fill(4);
+  ranks[16]=ranks[17]=1;
+  for(const c of o.hand) ranks[c.rank]--;
+  for(let value=5;value<=21;value++) {
+    const rank=value>=20?value-4:value>=18?3:value>14?value-13:value;
+    ranks[rank]-=m.seen[value];
+  }
+  let bombs=Number(ranks[16]===1 && ranks[17]===1);
+  const pairs=[];
+  for(let rank=2;rank<=14;rank++) {
+    if(ranks[rank]>=3) bombs++;
+    if(ranks[rank]>=2) pairs.push(rank<=4?rank+13:rank);
+  }
+  return {bombs,pairs};
+}
+
+export function candidates(o,m,base,extended=true) {
   const {seat,hand,counts,last,diamond}=o;
   if(o.opening || o.actions.length<2 || o.actions[0].ids?.length===hand.length) return [];
   const heart=o.heart??(hand.some(isHeartThree)?seat:null);
@@ -78,6 +96,13 @@ export function candidates(o,m,base) {
     if(!last) add(clean.find(x=>x.single));
     if(last && a.bomb && !urgent) add(all.at(-1));
   }
+  // Do not newly interrupt a live ally merely because the rival has two cards.
+  if(extended && friendly && !a.n) return [];
+  const {bombs,pairs}=pressure(o,m);
+  const extra=x=>[x.pair?pairs.filter(v=>v>x.power).length:0,
+    +(x.close&&x.pair&&!pairs.some(v=>v>x.power)&&!bombs),
+    +(x.close&&x.single&&!x.unseen&&!bombs),+(x.pair&&counts[threat]===2),
+    +(x.single&&counts[mate]===1),+(x.single&&counts[threat]===1)];
   const ctx=[+!!last,+!!friendly,+urgent,+feed,+red(seat),+(heart===diamond),
     +(heart!==null),o.finish.length,hand.length,order.length,counts[next],counts[mate]??0,
     counts[threat]??0,+(next===threat),last?.cards.length??0,
@@ -85,7 +110,8 @@ export function candidates(o,m,base) {
     m.leaders[mate]??0,m.h.high[threat]??0,m.passes[mate]??0,
     m.h.cap[threat]??22,counts[last?.seat]??0,m.leaders[threat]??0];
   return [...alternatives].map(x=>({i:x.index,x:[...ctx,...actionVector(a),...actionVector(x),
-    +(x.n===counts[threat]),+(x.n===counts[mate]),+(x.close&&x.unseen===0&&x.single)]}));
+    +(x.n===counts[threat]),+(x.n===counts[mate]),+(x.close&&x.unseen===0&&x.single),
+    ...(extended?[bombs,pairs.length,...extra(a),...extra(x)]:[]) ]}));
 }
 
 export function predict(model,x) {
@@ -103,8 +129,8 @@ export function predict(model,x) {
 export function act(o,m,mode,model) {
   const base=decide(o,m.h,mode==='rule'||mode==='v5'?mode:'history',b.model);
   if(['rule','v5','B'].includes(mode)) return {i:base};
-  const options=candidates(o,m,base);
-  if(mode==='explore') return {i:base,options};
+  const options=candidates(o,m,base,mode!=='pilot' && model?.features!==54);
+  if(mode==='explore'||mode==='pilot') return {i:base,options};
   let i=base,best=model.margin;
   for(const a of options) {
     const value=predict(model,a.x);

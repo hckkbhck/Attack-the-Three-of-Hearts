@@ -42,13 +42,14 @@ const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}
 const rows=[],examples=[];
 let games=0,steps=0,deals=0;
 const begin=performance.now();
+const limit=set==='scale'?3:2;
 function make(initial,index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
   const styles=Array(5).fill('rule');
   if(pool>=2) styles[(seat+1)%5]='v5';
   if(pool===3) styles[(seat+3)%5]='B';
-  styles[seat]=spec;
+  styles[seat]=spec==='explore' && set==='pilot'?'pilot':spec;
   return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
@@ -102,14 +103,14 @@ async function play(batch) {
       assert.equal(moves.length,list[s].length);
       for(let j=0;j<moves.length;j++) {
         const [g,o]=list[s][j],move=moves[j];
-        if(move.options?.length && g.branches<2) {
+        if(move.options?.length && g.branches<limit) {
           // Only fork at the current decision, never select from the future.
           const option=move.options[(g.index+g.branches)%move.options.length];
           const alt={...g,parent:g,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
             log:g.log.slice(),styles:g.styles.slice()};
           alt.styles[g.seat]='B';
           g.branches++;
-          if(g.branches===2) g.styles[g.seat]='B';
+          if(g.branches===limit) g.styles[g.seat]='B';
           apply(alt,o,{i:option.i,us:0});
           all.push(alt);
           if(!alt.state.winner) next.push(alt);

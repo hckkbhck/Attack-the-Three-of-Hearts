@@ -10,11 +10,11 @@ root = Path(sys.argv[1])
 phase = sys.argv[2]
 assert phase in ('pilot', 'scale')
 samples = []
-for batch in (['pilot'] if phase == 'pilot' else ['pilot', 'scale']):
+for batch in [phase]:
     for part in range(4):
         samples.extend(json.loads((root / f'{batch}-{part}.samples').read_text()))
 X = np.asarray([s[0] for s in samples], dtype=np.float32)
-assert X.shape == (len(samples), 54) and np.isfinite(X).all()
+assert X.shape == (len(samples), 54 if phase == "pilot" else 68) and np.isfinite(X).all()
 score, win, control, close = np.asarray([s[1:] for s in samples]).T
 for name, reward in [('value', score+3*win), ('team', score+3*win+.45*control+.75*close)]:
     start = time.perf_counter()
@@ -35,7 +35,7 @@ for name, reward in [('value', score+3*win), ('team', score+3*win+.45*control+.7
         trees.append(tree)
     leaves = sum(n[0]<0 for t in trees for n in t)
     model = dict(bias=float(g.init_.constant_[0,0]), trees=trees, leaves=leaves,
-                 thresholds=sum(map(len,trees))-leaves, features=54, samples=len(samples))
+                 thresholds=sum(map(len,trees))-leaves, features=X.shape[1], samples=len(samples))
     print(name,len(samples),'trees',len(trees),'nodes',sum(map(len,trees)),
           'leaves',leaves,'seconds',time.perf_counter()-start)
     with (root/f'{phase}-{name}.json').open('x') as f:

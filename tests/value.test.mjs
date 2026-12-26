@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {memory,record,act,predict} from '../ai/value/score.mjs';
+import {memory,record,act,predict,pressure} from '../ai/value/score.mjs';
 import {wire} from '../ai/value/wire.mjs';
 import {createDeck,cardLabel} from '../engine/core/cards.ts';
 import {legalPlays,validateMove} from '../engine/hong3.ts';
@@ -17,7 +17,7 @@ test('candidate features use current visible data only and produce legal alterna
   const move=act(o,m,'explore');
   assert.ok(move.options.length);
   for(const a of move.options) {
-    assert.equal(a.x.length,54);
+    assert.equal(a.x.length,68);
     assert.ok(a.x.every(Number.isFinite));
     assert.equal(validateMove({...o,turn:o.seat},o.actions[a.i]),null);
   }
@@ -37,4 +37,15 @@ test('visible pair history, retained control, close and threshold',()=>{
   assert.equal(m.passes[1],1);
   const tree=[[0,0.5,1,2],[-1,-2],[-1,3]];
   assert.equal(predict({bias:1,trees:[tree]},[1]),4);
+});
+
+test('unseen natural ranks count special threes together; no seat allocation',()=>{
+  const m=memory(),o=view(['♠3','♥3','大王']);
+  const a=pressure(o,m);
+  assert.ok(a.pairs.includes(16));
+  m.seen[18]++;
+  const b=pressure(o,m);
+  assert.ok(!b.pairs.includes(16));
+  assert.equal(b.bombs,a.bombs);
+  assert.equal(b.pairs.length,a.pairs.length-1);
 });

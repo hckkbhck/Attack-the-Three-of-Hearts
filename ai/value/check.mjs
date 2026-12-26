@@ -1,0 +1,73 @@
+// Offline public-log check, not used by training or policy selection.
+import {createReadStream,readFileSync} from 'node:fs';
+import {createGunzip} from 'node:zlib';
+import {createInterface} from 'node:readline';
+import assert from 'node:assert/strict';
+import {createDeck} from '../../engine/core/cards.ts';
+import {pattern,beats,isHeartFive} from '../../engine/hong3/cards.ts';
+
+const deck=createDeck();
+const [dir,...tags]=process.argv.slice(2);
+for(const tag of tags) {
+  const summary=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
+  const baselines=new Map();
+  let games=0,steps=0,pairs=0;
+  const indexes=new Map();
+  for(let part=0;part<4;part++) {
+    const input=createReadStream(dir+'/'+tag+'-'+part+'.gz').pipe(createGunzip());
+    const branches=[];
+    for await(const line of createInterface({input})) {
+      const [index,mode,log]=JSON.parse(line);
+      const seen=new Set();
+      let last=null,r=1;
+      for(const [seat,round,ids] of log) {
+        assert.ok(Number.isInteger(seat)&&seat>=0&&seat<5);
+        if(round!==r) {
+          assert.equal(round,r+1);
+          assert.ok(last);
+          r=round;
+          last=null;
+        }
+        if(!ids.length) {assert.ok(last);continue;}
+        const cards=ids.map(i=>deck[i]);
+        if(!seen.size) assert.ok(cards.some(isHeartFive));
+        for(const id of ids) {
+          assert.ok(deck[id]&&!seen.has(id));
+          seen.add(id);
+        }
+        const p=pattern(cards,5);
+        assert.ok(p&&(!last||beats(p,last)));
+        last=p;
+      }
+      if(mode==='branch') branches.push([index,log]);
+      else {
+        if(mode==='explore') baselines.set(index,log);
+        if(!indexes.has(index)) indexes.set(index,new Set());
+        assert.ok(!indexes.get(index).has(mode));
+        indexes.get(index).add(mode);
+      }
+      games++;
+      steps+=log.length;
+      // Training groups are emitted before their forks in each batch of 96.
+      if(branches.length && mode==='explore' && index%96===0) verify();
+    }
+    verify();
+    function verify() {
+      for(const [index,log] of branches) {
+        const base=baselines.get(index);
+        const j=log.findIndex((step,i)=>JSON.stringify(step)!==JSON.stringify(base[i]));
+        assert.ok(j>=0 && base[j] && base[j][0]===index%5 && log[j][0]===index%5);
+        assert.equal(base[j][1],log[j][1]);
+        pairs++;
+      }
+      branches.length=0;
+    }
+    baselines.clear();
+  }
+  assert.equal(games,summary.games);
+  assert.equal(steps,summary.steps);
+  assert.equal(pairs,summary.examples);
+  assert.equal(indexes.size,summary.deals);
+  assert.ok([...indexes.values()].every(s=>summary.specs.every(m=>s.has(m))));
+  console.log(tag,indexes.size,games,steps,pairs);
+}
