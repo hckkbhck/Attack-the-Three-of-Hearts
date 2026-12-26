@@ -16,7 +16,7 @@ test('hidden heart moves without changing observation, legal ids or policy', () 
     s.heartOwner=i;
     assert.deepEqual(observe(s),o);
     assert.deepEqual(Object.keys(o).sort(),'actions counts diamond finish hand heart last opening round seat'.split(' '));
-    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1),Array(40).fill(1),Array(80).fill(1),Array(128).fill(1)])
+    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1),Array(40).fill(1),Array(80).fill(1),Array(128).fill(1),Array(208).fill(1)])
       assert.equal(choose(o,style),choose(observe(s),style));
     for(const id of [-1,'0',null,Infinity,o.actions.length]) {
       const r=resolve(o,id);
@@ -67,4 +67,33 @@ test('browser candidate matches referee, other counts remain unchanged',()=>{
       state=game.apply(state,seat,move);
     }
   }
+});
+
+test('midgame: hidden seat swaps cannot change an ordinary choice or public history',()=>{
+  const v4=JSON.parse(readFileSync('ai/v4.json')).weights;
+  const v5=[...v4,...Array(80).fill(.42)];
+  let checks=0;
+  for(let seed=0;seed<40;seed++) {
+    let s=hong3.setup({players:Array(5).fill({}),options:{},seed});
+    while(!s.winner) {
+      const o=observe(s);
+      if(!o.opening && o.heart===null && s.heartOwner!==s.turn && s.turn!==s.diamond) {
+        const other=s.hands.findIndex((hand,i)=>i!==s.turn && i!==s.heartOwner &&
+          hand.some(c=>c.suit!=='D'||c.rank!==3));
+        if(other>=0) {
+          const t=structuredClone(s), a=t.hands[t.heartOwner], b=t.hands[other];
+          const j=a.findIndex(isHeartThree), k=b.findIndex(c=>c.suit!=='D'||c.rank!==3);
+          [a[j],b[k]]=[b[k],a[j]];
+          t.heartOwner=other;
+          const after=observe(t);
+          assert.deepEqual(o,after);
+          assert.equal(choose(o,v5),choose(after,v5));
+          checks++;
+        }
+      }
+      if(s.heartOwner===s.turn || s.diamond===s.turn) assert.equal(choose(o,v4),choose(o,v5));
+      s=hong3.apply(s,s.turn,o.actions[choose(o,'rule')]);
+    }
+  }
+  assert.ok(checks>100);
 });

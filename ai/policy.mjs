@@ -103,6 +103,16 @@ function rankMove(o,weights) {
         +(!friend && o.counts[next]===1),+(leading && few),
         +(o.hand.length===3),+(o.last?.cards.length===2));
     }
+    // A non-red seat knows its own affiliation even before the heart appears.
+    if(weights.length>=208 && o.diamond!==o.seat && o.heart!==o.seat && !o.hand.some(isHeartThree)) {
+      const d=o.diamond;
+      const next=[1,2,3,4].map(i=>(o.seat+i)%5).find(i=>o.counts[i]>0);
+      const threat=o.counts[d]===1;
+      const potentialMate=o.heart===null && o.last && o.last.seat!==d;
+      context.push(1,+(o.heart===d),+threat,+(next===d),+(o.last?.seat===d),
+        +!!potentialMate,+(leading && threat),+(leading && o.counts[d]===2),
+        +!!(potentialMate && o.counts[o.last.seat]===1),+(o.finish.length===0));
+    }
     let s=base;
     for(let j=0;j<context.length;j++) if(context[j])
       for(let k=0;k<8;k++) s+=weights[j*8+k]*x[k];

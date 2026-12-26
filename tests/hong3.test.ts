@@ -325,3 +325,15 @@ test('托管与重连不重置截止时间，迟到动作被拒绝', () => {
   assert.equal(t.version,0);
   t.dispose();
 });
+
+test('五人双三平局优先，♥3 先脱局仍需为全队败局扣双份', () => {
+  const tied = step(step(board('♠5 ♥5','♥3 ♦3','♠6','♠7','♠8'),'♠5 ♥5'),'♥3 ♦3');
+  assert.equal(tied.winner,'draw');
+  assert.deepEqual(estimateScores(tied),[0,0,0,0,0]);
+  const s=step(step(board('♠5','♥3','♠6','♠7','♦3'),'♠5'),'♥3');
+  const next=step(step(step(s)));
+  const end=step(step(next,'♠6'),'♠7');
+  assert.deepEqual(end.finish,[0,1,2,3]);
+  assert.equal(end.winner,'other');
+  assert.deepEqual(estimateScores(end),[1,-2,1,1,-1]);
+});
