@@ -53,7 +53,7 @@ import { withCandidate } from '../ai/policy.mjs';
 import { Rng } from '../engine/core/rng.ts';
 import { readFileSync } from 'node:fs';
 test('browser candidate matches referee, other counts remain unchanged',()=>{
-  const weights=JSON.parse(readFileSync('ai/v3.json')).weights;
+  const weights=JSON.parse(readFileSync('ai/v4.json')).weights;
   const game=withCandidate(weights);
   for(const n of [3,4,5]) for(let seed=0;seed<30;seed++) {
     let state=game.setup({players:Array(n).fill({}),options:{},seed});

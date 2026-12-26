@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { game } from '../ai/referee.mjs';
 
-const model=JSON.parse(readFileSync('ai/v3.json'));
+const model=JSON.parse(readFileSync('ai/v4.json'));
 const browser=await chromium.launch(process.env.CHROME_PATH
   ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'});
 try {

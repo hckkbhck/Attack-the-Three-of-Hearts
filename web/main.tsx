@@ -4,7 +4,7 @@ import { Table } from '../engine/core/table';
 import { createDeck } from '../engine/core/cards';
 import { hong3 } from '../engine/hong3';
 import { withCandidate } from '../ai/policy.mjs';
-import checkpoint from '../ai/v3.json';
+import checkpoint from '../ai/v4.json';
 import { cleanPlayerName, normalizeRoomCode, type RoomSnapshot } from '../protocol';
 import { useOnline, online } from './online';
 import { PlayingCard } from './components/PlayingCard';
