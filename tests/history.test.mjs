@@ -25,3 +25,29 @@ test('opponent private cards cannot affect history policy packet or decision',()
   assert.deepEqual(Object.keys(h).sort(),['cap','high','last','round']);
   assert.equal(decide(o,h,'history',model),decide(observe(s),h,'history',model));
 });
+
+import {packet} from '../ai/history/packet.mjs';
+test('seat wire rejects extra fields on observations, cards and actions',()=>{
+  const o={seat:0,hand:[createDeck()[0]],counts:[1,1,1,1,1],round:1,last:null,
+    diamond:1,heart:null,finish:[],opening:false,actions:[{type:'play',ids:[0]}]};
+  const h=summary();
+  assert.deepEqual(JSON.parse(packet(o,h,'v5')),{o,h,mode:'v5'});
+  for(const extra of ['seed','hands','winner','scores','heartOwner','future'])
+    assert.throws(()=>packet({...o,[extra]:1},h,'v5'));
+  assert.throws(()=>packet({...o,hand:[{...o.hand[0],hidden:1}]},h,'v5'));
+  assert.throws(()=>packet({...o,actions:[{...o.actions[0],hidden:1}]},h,'v5'));
+});
+
+test('protect a one-card threat behind a teammate only when the public risk is high',()=>{
+  const card=label=>createDeck().find(c=>cardLabel(c)===label);
+  const hand=['♠8','大王','♣J'].map(card);
+  const o={seat:3,hand,counts:[4,3,7,3,1],round:5,last:{seat:0,cards:[card('♠5')]},
+    diamond:4,heart:4,finish:[],opening:false,
+    actions:[...hand.map(c=>({type:'play',ids:[c.id]})),{type:'pass'}]};
+  const model=Array.from({length:136},(_,i)=>i%17<10?.92:.02);
+  const h=summary();
+  assert.equal(decide(o,h,'v5',[]),3);
+  assert.equal(decide(o,h,'history',model),1);
+  h.cap[4]=5;
+  assert.equal(decide(o,h,'history',model),3);
+});

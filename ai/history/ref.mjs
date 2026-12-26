@@ -1,4 +1,5 @@
 // Referee-only. The private shuffled order never enters a player process.
+import {packet} from './packet.mjs';
 import {createDeck,sortCards} from '../../engine/core/cards.ts';
 import {singleValue,isHeartThree,isHeartFive} from '../../engine/hong3/cards.ts';
 import {hong3,estimateScores} from '../../engine/hong3.ts';
@@ -45,7 +46,14 @@ function start([dealer,ids]) {
     heart:null,diamond:hands.findIndex(a=>a.some(c=>c.rank===3&&c.suit==='D')),
     heartOwner:hands.findIndex(a=>a.some(isHeartThree)),winner:null};
 }
-const bundle=file('seat-'+set+'.mjs');
+// Only evaluation may be sharded. Keep original game index and seat assignment.
+const parts=Number(process.env.HISTORY_PARTS||1);
+const part=Number(process.env.HISTORY_PART||0);
+assert.ok(Number.isInteger(parts)&&parts>=1&&parts<=4&&sizes[set]%parts===0);
+assert.ok(Number.isInteger(part)&&part>=0&&part<parts);
+assert.ok(parts===1||set==='sealed'||set==='smoke');
+const suffix=parts===1?'':'.part'+part;
+const bundle=file('seat-'+set+suffix+'.mjs');
 await build({entryPoints:['ai/history/seat.mjs'],bundle:true,platform:'node',format:'esm',outfile:bundle});
 const seats=Array.from({length:5},(_,seat)=>{
   const proc=spawn(process.execPath,['--permission','--allow-fs-read='+bundle,bundle,String(seat)],
@@ -62,17 +70,19 @@ const outputs=args.map(spec=>{
   assert.ok(!training||mode==='v5');
   const model=checkpoint?JSON.parse(readFileSync(file(checkpoint+'.json'))).model:[];
   if(['feed','history'].includes(mode)) assert.equal(model.length,136);
-  const key=set+'-'+spec.replace(':','-');
+  const key=set+'-'+spec.replace(':','-')+suffix;
   const stream=createGzip({level:1});
   const job=pipeline(stream,createWriteStream(file(key+'.gz'),{flags:'wx',mode:0o600}));
   return {mode,model,key,stream,job,rows:[],clock:0};
 });
 const counts=Array(272).fill(0);
-let n=0;
+let n=0,index=-1;
 try {
   for await(const line of input) {
+    index++;
+    if(Math.floor(index*parts/sizes[set])!==part) continue;
     const initial=start(JSON.parse(line));
-    const focus=n%5;
+    const focus=index%5;
     for(const out of outputs) {
       const timer=performance.now();
       let state=initial,pending=null;
@@ -85,7 +95,7 @@ try {
         const o=observe(state);
         const {seat,round}=o;
         const {proc,replies}=seats[seat];
-        proc.stdin.write(JSON.stringify({o,h,mode:seat===focus?out.mode:'rule'})+'\n');
+        proc.stdin.write(packet(o,h,seat===focus?out.mode:'rule')+'\n');
         const reply=await replies.next();
         assert.ok(!reply.done);
         const {action,fallback}=resolve(o,Number(reply.value));
@@ -123,7 +133,7 @@ try {
     n++;
     if(n%1000===0) console.log(set,n);
   }
-  assert.equal(n,sizes[set]);
+  assert.equal(n,sizes[set]/parts);
   for(const out of outputs) {
     out.stream.end();
     await out.job;
