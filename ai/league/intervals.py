@@ -31,7 +31,7 @@ for spec,rows in data.items():
         q=[f'{us[ceil(len(us)*p)-1]:.2f}' for p in (.5,.95,.99)]
     print('|'+ '|'.join(map(str,[spec,moves,f'{mu:.2f}',*q]))+'|')
 print()
-if tag!='holdout': sys.exit()
+if tag!='holdout' and specs[0]!='D': sys.exit()
 candidate=specs[-1]
 pools=['allC','allB','allV5','mixedRule','mixedC']
 if specs[0]=='D': pools=['allC','allD','allV5','mixedRule','mixedD']
