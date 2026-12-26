@@ -24,7 +24,7 @@ export function record(m,o,ids) {
 }
 
 const key=c=>c.suit==='J'?0:c.rank;
-function describe(o,m,index) {
+export function describe(o,m,index) {
   const ids=o.actions[index].ids??[];
   const cards=ids.map(i=>deck[i]);
   const rest=o.hand.filter(c=>!ids.includes(c.id));
@@ -40,7 +40,7 @@ function describe(o,m,index) {
     pairLeft:rest.length>groups.size,reveal:cards.some(isHeartThree)};
 }
 
-function actionVector(a) {
+export function actionVector(a) {
   return [a.n,a.power,+a.split,+a.pair,+a.bomb,+a.single,+a.close,a.groups,a.unseen,
     a.rest,a.high,+a.pairLeft,+a.reveal];
 }

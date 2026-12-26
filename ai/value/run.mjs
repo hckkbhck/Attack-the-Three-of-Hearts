@@ -18,13 +18,15 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 
 const [dir,set,tag,...specs]=process.argv.slice(2);
-const league=Object.hasOwn(leagueSizes,set);
-const sizes=league?leagueSizes:previousSizes;
-const continuation=league?'C':'B';
+import {guardSizes} from '../guard/protocol.mjs';
+const guard=Object.hasOwn(guardSizes,set);
+const league=guard||Object.hasOwn(leagueSizes,set);
+const sizes=guard?guardSizes:league?leagueSizes:previousSizes;
+const continuation=guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4'].includes(set)||train===['pilot','scale','extend','wave1','wave2'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -32,9 +34,14 @@ if(league) {
   const frozen=readFileSync(file('C.json'));
   assert.equal(createHash('sha256').update(frozen).digest('hex'),'c71e2b723f278d1fee79a4e79948b85e7bd2de52d1c227d03d3872756bd1d60f');
   models.C={...JSON.parse(frozen),margin:.12};
+  if(guard) {
+    const d=readFileSync(file('wave2-wide.json'));
+    assert.equal(createHash('sha256').update(d).digest('hex'),'998b3391154b2a95fc74017c44abecf2fc0aac651dd6f3853be8ddadd0b33740');
+    models.D={...JSON.parse(d),margin:.16};
+  }
   if(set==='wave2') models.previous=JSON.parse(readFileSync(file('previous.json')));
 }
-for(const spec of specs) if(!['explore','rule','v5','B','C'].includes(spec)) {
+for(const spec of specs) if(!['explore','rule','v5','B','C','D'].includes(spec)) {
   const [name,margin]=spec.split(':');
   models[spec]={...JSON.parse(readFileSync(file(name+'.json'))),margin:Number(margin)};
   assert.ok(Number.isFinite(models[spec].margin));
@@ -65,7 +72,7 @@ function legacyLineup(index,spec) {
   return {seat,pool,styles};
 }
 function make(initial,index,spec) {
-  const {seat,pool,styles}=league?lineup(index,spec,set==='wave2'):legacyLineup(index,spec);
+  const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
   return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }

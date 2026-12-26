@@ -44,3 +44,25 @@ test('a non-improving model preserves its frozen reference in eligible states',(
   assert.equal(play(o,m,'previous',models).i,expected);
   assert.equal(play(o,m,'explore',models).i,expected);
 });
+
+import {options} from '../ai/guard/strategy.mjs';
+test('guard: only public double-three changes the solo flag, red seats excluded',()=>{
+  const deck=createDeck();
+  const o={seat:0,hand:['♦6','♥6','♣J','♠4'].map(label=>deck.find(c=>cardLabel(c)===label)),
+    counts:[4,2,3,2,1],round:4,heart:null,diamond:3,opening:false,finish:[],last:null};
+  o.actions=legalPlays({...o,turn:0}).map(ids=>({type:'play',ids}));
+  for(const heart of [null,3]) {
+    const choices=options({...o,heart},memory(),0);
+    assert.ok(choices.length);
+    for(const a of choices) {
+      assert.equal(a.x.length,61);
+      assert.ok(a.x.every(Number.isFinite));
+      assert.equal(a.x[0],Number(heart===3));
+      assert.equal(validateMove({...o,turn:0},o.actions[a.i]),null);
+    }
+  }
+  assert.deepEqual(options({...o,diamond:0},memory(),0),[]);
+  assert.deepEqual(options({...o,heart:0},memory(),0),[]);
+  assert.deepEqual(options({...o,hand:[deck.find(c=>cardLabel(c)==='♥3')]},memory(),0),[]);
+  assert.equal(lineup(5,'explore',false,true).styles.filter(s=>s==='D').length,4);
+});
