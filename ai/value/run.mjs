@@ -19,14 +19,16 @@ import assert from 'node:assert/strict';
 
 const [dir,set,tag,...specs]=process.argv.slice(2);
 import {guardSizes} from '../guard/protocol.mjs';
-const guard=Object.hasOwn(guardSizes,set);
+import {sizes as squadSizes,roster,track} from '../squad/protocol.mjs';
+const squad=Object.hasOwn(squadSizes,set);
+const guard=squad||Object.hasOwn(guardSizes,set);
 const league=guard||Object.hasOwn(leagueSizes,set);
-const sizes=guard?guardSizes:league?leagueSizes:previousSizes;
+const sizes=squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
 const continuation=guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -41,7 +43,16 @@ if(league) {
   }
   if(set==='wave2') models.previous=JSON.parse(readFileSync(file('previous.json')));
 }
-for(const spec of specs) if(!['explore','rule','v5','B','C','D'].includes(spec)) {
+if(squad) {
+  for(const [key,name,hash] of [
+    ['E','team','27f0ba97ed38d2cff5831d7c57a1d8e4d7d00eea4e66bd143fbb4e1b49bdc6d0'],
+    ['deep','deep','70f1022001c65fb1c94fd04c90c1096dd4a2924ccf10c30b89c16b0dee30c3af']]) {
+    const bytes=readFileSync(file('guard2-'+name+'.json'));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),hash);
+    models[key]={...JSON.parse(bytes),margin:.15};
+  }
+}
+for(const spec of specs) if(!squad&& !['explore','rule','v5','B','C','D'].includes(spec)) {
   const [name,margin]=spec.split(':');
   models[spec]={...JSON.parse(readFileSync(file(name+'.json'))),margin:Number(margin)};
   assert.ok(Number.isFinite(models[spec].margin));
@@ -73,7 +84,7 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
+  return {state:initial,index,seat,pool,spec,styles,...(squad&&!train?roster(initial,index,spec):{}),m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
 function apply(g,o,move) {
@@ -81,6 +92,7 @@ function apply(g,o,move) {
   const {action,fallback}=resolve(o,move.i);
   assert.ok(!fallback,'illegal move');
   const ids=action.ids??[],m=g.stats;
+  if(g.metrics) track(g,o,ids,move.us);
   if(g.pending && g.pending.round!==round) {
     if(seat===g.pending.seat) {
       m.retained++;
@@ -152,6 +164,10 @@ async function play(batch) {
       const base=estimateScores(g.parent.state)[seat],prior=g.parent.stats;
       examples.push([g.x,score-base,Number(score>0)-Number(base>0),
         stats.retained-prior.retained,stats.closed-prior.closed]);
+    } else if(g.metrics) {
+      const scores=estimateScores(state);
+      assert.equal(Object.values(scores).reduce((a,b)=>a+b,0),0);
+      rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores});
     } else if(!train) {
       const role=seat===state.heartOwner?(seat===state.diamond?'solo':'heart'):
         seat===state.diamond?'diamond':state.heartOwner===state.diamond?'vsSolo':'ordinary';
