@@ -1,6 +1,8 @@
 // Only the referee owns the private shuffled order. Players are five
 // stateless, restricted processes, one per seat, with independent input pipes.
-import {start,sizes} from './deal.mjs';
+import {start,sizes as previousSizes} from './deal.mjs';
+import {sizes as leagueSizes,lineup} from '../league/protocol.mjs';
+import {createHash} from 'node:crypto';
 import {memory,record} from './score.mjs';
 import {wire} from './wire.mjs';
 import {hong3,estimateScores} from '../../engine/hong3.ts';
@@ -16,14 +18,23 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 
 const [dir,set,tag,...specs]=process.argv.slice(2);
+const league=Object.hasOwn(leagueSizes,set);
+const sizes=league?leagueSizes:previousSizes;
+const continuation=league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(set==='smoke'||train===['pilot','scale','extend'].includes(set));
+assert.ok(['smoke','smoke4'].includes(set)||train===['pilot','scale','extend','wave1','wave2'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
-for(const spec of specs) if(!['explore','rule','v5','B'].includes(spec)) {
+if(league) {
+  const frozen=readFileSync(file('C.json'));
+  assert.equal(createHash('sha256').update(frozen).digest('hex'),'c71e2b723f278d1fee79a4e79948b85e7bd2de52d1c227d03d3872756bd1d60f');
+  models.C={...JSON.parse(frozen),margin:.12};
+  if(set==='wave2') models.previous=JSON.parse(readFileSync(file('previous.json')));
+}
+for(const spec of specs) if(!['explore','rule','v5','B','C'].includes(spec)) {
   const [name,margin]=spec.split(':');
   models[spec]={...JSON.parse(readFileSync(file(name+'.json'))),margin:Number(margin)};
   assert.ok(Number.isFinite(models[spec].margin));
@@ -42,14 +53,18 @@ const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}
 const rows=[],examples=[];
 let games=0,steps=0,deals=0;
 const begin=performance.now();
-const limit=['scale','extend'].includes(set)?3:2;
+const limit=league||['scale','extend'].includes(set)?3:2;
 function make(initial,index,spec) {
+  const {seat,pool,styles}=league?lineup(index,spec,set==='wave2'):legacyLineup(index,spec);
+  function legacyLineup(index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
   const styles=Array(5).fill('rule');
   if(pool>=2) styles[(seat+1)%5]='v5';
   if(pool===3) styles[(seat+3)%5]='B';
   styles[seat]=spec==='explore' && set==='pilot'?'pilot':spec;
+  return {seat,pool,styles};
+  }
   return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
@@ -105,12 +120,12 @@ async function play(batch) {
         const [g,o]=list[s][j],move=moves[j];
         if(move.options?.length && g.branches<limit) {
           // Only fork at the current decision, never select from the future.
-          const option=move.options[(g.index+g.branches)%move.options.length];
+          const option=move.options[(league?(Math.floor(g.index/25)+g.branches):(g.index+g.branches))%move.options.length];
           const alt={...g,parent:g,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
             log:g.log.slice(),styles:g.styles.slice()};
-          alt.styles[g.seat]='B';
+          alt.styles[g.seat]=continuation;
           g.branches++;
-          if(g.branches===limit) g.styles[g.seat]='B';
+          if(g.branches===limit) g.styles[g.seat]=continuation;
           apply(alt,o,{i:option.i,us:0});
           all.push(alt);
           if(!alt.state.winner) next.push(alt);

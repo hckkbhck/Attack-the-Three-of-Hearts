@@ -1,0 +1,46 @@
+"""Histogram trees on public decision features and paired focal rewards only."""
+import os
+os.environ['OMP_NUM_THREADS']='2'
+os.environ['OPENBLAS_NUM_THREADS']='1'
+from pathlib import Path
+import json
+import sys
+import time
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor
+
+root = Path(sys.argv[1])
+stage = sys.argv[2]
+assert stage in ('wave1','wave2')
+samples = []
+for batch in (['wave1'] if stage=='wave1' else ['wave1','wave2']):
+    for i in range(4):
+        samples.extend(json.loads((root/f'{batch}-{i}.samples').read_text()))
+X=np.array([a[0] for a in samples],dtype=np.float32)
+assert X.shape==(len(samples),96) and np.isfinite(X).all()
+score,win,retained,finish=np.array([a[1:] for a in samples]).T
+y=score+3*win+.45*retained+.75*finish
+for name,depth,leaves,n in [('compact',4,16,80),('wide',8,52,180)]:
+    t=time.perf_counter()
+    model=HistGradientBoostingRegressor(max_iter=n,max_depth=depth,max_leaf_nodes=leaves,
+        min_samples_leaf=55 if stage=='wave1' else 125,learning_rate=.055,
+        l2_regularization=15,early_stopping=False,random_state=41).fit(X,y)
+    trees=[]
+    for entry in model._predictors:
+        tree=[]
+        for node in entry[0].nodes:
+            if node['is_leaf']:
+                tree.append([-1,float(node['value'])])
+            else:
+                tree.append([int(node['feature_idx']),float(node['num_threshold']),
+                             int(node['left']),int(node['right'])])
+        trees.append(tree)
+    total=sum(map(len,trees))
+    out=dict(trees=trees,bias=float(model._baseline_prediction[0,0]),
+             numericParameters=total+1,features=X.shape[1],examples=len(X))
+    key=f'{stage}-{name}'
+    print(key,len(X),total+1,time.perf_counter()-t,flush=True)
+    with (root/(key+'.json')).open('x') as f:
+        json.dump(out,f,separators=(',',':'))
+    with (root/(key+'.verify')).open('x') as f:
+        json.dump([X[:200].tolist(),model.predict(X[:200]).tolist()],f)

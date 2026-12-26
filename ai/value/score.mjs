@@ -63,7 +63,7 @@ export function pressure(o,m) {
   return {bombs,pairs};
 }
 
-export function candidates(o,m,base,extended=true) {
+export function candidates(o,m,base,extended=true,league=false) {
   const {seat,hand,counts,last,diamond}=o;
   if(o.opening || o.actions.length<2 || o.actions[0].ids?.length===hand.length) return [];
   const heart=o.heart??(hand.some(isHeartThree)?seat:null);
@@ -75,7 +75,7 @@ export function candidates(o,m,base,extended=true) {
   const friendly=ally(o)&&counts[last.seat]>0;
   const urgent=counts[threat]<=2;
   const feed=friends.includes(next)&&counts[next]<=2;
-  if(hand.length>5&&!urgent&&!feed&&!friendly) return [];
+  if(hand.length>(league?7:5)&&!urgent&&!feed&&!friendly) return [];
   const all=o.actions.map((_,i)=>describe(o,m,i));
   const a=all[base];
   const alternatives=new Set();
@@ -98,6 +98,19 @@ export function candidates(o,m,base,extended=true) {
   }
   // Do not newly interrupt a live ally merely because the rival has two cards.
   if(extended && friendly && !a.n) return [];
+  if(league) {
+    // Choice of tempo: pass on an expensive response, lead a low single or pair,
+    // or cash a high clean group while preserving a one-play follow-up.
+    if(last && a.n && !urgent && (a.power>=14 || a.split || a.bomb)) add(all.at(-1));
+    if(!last) {
+      add(clean.find(x=>x.single));
+      add(clean.find(x=>x.pair));
+      add(clean.filter(x=>x.pair).at(-1));
+    }
+    if(hand.length<=4 || feed || urgent)
+      add(clean.filter(x=>x.single).sort((x,y)=>y.power-x.power)[0]);
+    if(hand.length<=6) add(clean.find(x=>x.bomb && x.groups<=2));
+  }
   const {bombs,pairs}=pressure(o,m);
   const extra=x=>[x.pair?pairs.filter(v=>v>x.power).length:0,
     +(x.close&&x.pair&&!pairs.some(v=>v>x.power)&&!bombs),

@@ -17,9 +17,9 @@ export function start([dealer,ids]) {
     heart:null,diamond:hands.findIndex(a=>a.some(c=>c.rank===3&&c.suit==='D')),
     heartOwner:hands.findIndex(a=>a.some(isHeartThree)),winner:null};
 }
-export async function freeze(dir,extra=false) {
+export async function freeze(dir,extra=false,splits=sizes) {
   const seen=new Set();
-  for(const [name,n] of Object.entries(sizes)) {
+  for(const [name,n] of Object.entries(splits)) {
     if(extra!==['extend','replicate'].includes(name)) continue;
     const stream=createWriteStream(dir+'/'+name+'.private',{flags:'wx',mode:0o600});
     for(let i=0;i<n;i++) {
