@@ -22,8 +22,14 @@ for tag in sys.argv[2:]:
             base = rows
         else:
             assert all((r['role'],r['seat'],r['pool'])==(b['role'],b['seat'],b['pool']) for r,b in zip(rows,base))
-            print('与 B 的配对差，均分 '+interval([r['score']-b['score'] for r,b in zip(rows,base)])+
+            print('与 '+stats['specs'][0]+' 的配对差，均分 '+interval([r['score']-b['score'] for r,b in zip(rows,base)])+
                   '，胜率 '+interval([(r['score']>0)-(b['score']>0) for r,b in zip(rows,base)])+'。\n')
+            print('每局接手差 '+interval([r['retained']-b['retained'] for r,b in zip(rows,base)])+
+                  '，每局接手出完差 '+interval([r['closed']-b['closed'] for r,b in zip(rows,base)])+'。\n')
+        if tag=='final' and spec=='scale-team:0.12':
+            old=sorted([r for r in data if r['policy']=='v5'],key=lambda r:r['index'])
+            print('与 V5 的配对差，均分 '+interval([r['score']-b['score'] for r,b in zip(rows,old)])+
+                  '，胜率 '+interval([(r['score']>0)-(b['score']>0) for r,b in zip(rows,old)])+'。\n')
         print('|组别|胜|平|负|胜率|均分|可让|让牌|接手|接手出完|漏收|非法|决策|改动|微秒|')
         print('|---'*15+'|')
         for key in ['all','heart','diamond','solo','ordinary','vsSolo','rule','mixedV5','mixedB',0,1,2,3,4]:
