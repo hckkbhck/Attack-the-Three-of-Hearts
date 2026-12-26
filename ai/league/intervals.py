@@ -34,6 +34,7 @@ print()
 if tag!='holdout': sys.exit()
 candidate=specs[-1]
 pools=['allC','allB','allV5','mixedRule','mixedC']
+if specs[0]=='D': pools=['allC','allD','allV5','mixedRule','mixedD']
 def interval(values):
     m=mean(values)
     half=1.96*stdev(values)/sqrt(len(values))

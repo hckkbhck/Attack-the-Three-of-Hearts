@@ -12,8 +12,9 @@ def interval(d):
 
 for tag in sys.argv[2:]:
     stats = json.loads((root/f'{tag}.stats.json').read_text())
-    league=stats['set'] in ('smoke4','tune1','tune2','holdout')
+    league=stats['set'].startswith('guard') or stats['set'] in ('smoke4','tune1','tune2','holdout')
     pools=['allC','allB','allV5','mixedRule','mixedC'] if league else ['rule','rule','mixedV5','mixedB']
+    if stats['set'].startswith('guard'): pools=['allC','allD','allV5','mixedRule','mixedD']
     data = [r for i in range(4) for r in json.loads((root/f'{tag}-{i}.rows').read_text())]
     print(f"## {tag} · {stats['deals']} 副 · {stats['games']} 局 · {stats['wallSeconds']:.2f} 秒\n")
     for j,spec in enumerate(stats['specs']):

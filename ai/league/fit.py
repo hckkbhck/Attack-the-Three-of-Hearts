@@ -11,20 +11,29 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 root = Path(sys.argv[1])
 stage = sys.argv[2]
-assert stage in ('wave1','wave2')
+assert stage in ('wave1','wave2','guard1','guard2')
+guard=stage.startswith('guard')
+first='guard1' if guard else 'wave1'
 samples = []
-for batch in (['wave1'] if stage=='wave1' else ['wave1','wave2']):
+for batch in ([first] if stage==first else [first,stage]):
     for i in range(4):
         samples.extend(json.loads((root/f'{batch}-{i}.samples').read_text()))
 X=np.array([a[0] for a in samples],dtype=np.float32)
-assert X.shape==(len(samples),96) and np.isfinite(X).all()
+assert X.shape==(len(samples),61 if guard else 96) and np.isfinite(X).all()
 score,win,retained,finish=np.array([a[1:] for a in samples]).T
 y=score+3*win+.45*retained+.75*finish
-for name,depth,leaves,n in [('compact',4,16,80),('wide',8,52,180)]:
+configs=[('compact',4,16,80),('wide',8,52,180)]
+if guard:
+    print('public solo examples',int(X[:,0].sum()),flush=True)
+    configs=[('block',7,40,140),('team',7,40,140)] if stage==first else [
+        ('block',7,40,140),('deep',10,106,300),('balance',10,106,300),('team',10,106,300)]
+for name,depth,leaves,n in configs:
+    if guard:
+        y=score+2*win+.45*finish+(.25 if name=='team' else .09 if name=='balance' else 0)*retained
     t=time.perf_counter()
     model=HistGradientBoostingRegressor(max_iter=n,max_depth=depth,max_leaf_nodes=leaves,
-        min_samples_leaf=55 if stage=='wave1' else 125,learning_rate=.055,
-        l2_regularization=15,early_stopping=False,random_state=41).fit(X,y)
+        min_samples_leaf=40 if guard else 55 if stage=='wave1' else 125,learning_rate=.055,
+        l2_regularization=15,early_stopping=False,random_state=41).fit(X,y,sample_weight=(1+2*X[:,0]) if guard else None)
     trees=[]
     for entry in model._predictors:
         tree=[]
