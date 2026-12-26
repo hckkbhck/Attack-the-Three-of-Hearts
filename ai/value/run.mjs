@@ -1,0 +1,162 @@
+// Only the referee owns the private shuffled order. Players are five
+// stateless, restricted processes, one per seat, with independent input pipes.
+import {start,sizes} from './deal.mjs';
+import {memory,record} from './score.mjs';
+import {wire} from './wire.mjs';
+import {hong3,estimateScores} from '../../engine/hong3.ts';
+import {observe,resolve,ally} from '../policy.mjs';
+import {build} from 'esbuild';
+import {spawn} from 'node:child_process';
+import {resolve as path} from 'node:path';
+import {createInterface} from 'node:readline';
+import {createReadStream,createWriteStream,readFileSync,writeFileSync} from 'node:fs';
+import {createGzip} from 'node:zlib';
+import {pipeline} from 'node:stream/promises';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+
+const [dir,set,tag,...specs]=process.argv.slice(2);
+const train=specs.length===1&&specs[0]==='explore';
+const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
+assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
+assert.ok(set==='smoke'||train===['pilot','scale'].includes(set));
+const file=name=>path(dir,name);
+const prefix=file(tag+'-'+part);
+const models={};
+for(const spec of specs) if(!['explore','rule','v5','B'].includes(spec)) {
+  const [name,margin]=spec.split(':');
+  models[spec]={...JSON.parse(readFileSync(file(name+'.json'))),margin:Number(margin)};
+  assert.ok(Number.isFinite(models[spec].margin));
+}
+const bundle=prefix+'-seat.mjs';
+await build({entryPoints:['ai/value/seat.mjs'],bundle:true,platform:'node',format:'esm',outfile:bundle});
+const seats=Array.from({length:5},(_,seat)=>{
+  const proc=spawn(process.execPath,['--permission','--allow-fs-read='+bundle,bundle,String(seat)],
+    {env:{},stdio:['pipe','pipe','inherit']});
+  const replies=createInterface({input:proc.stdout})[Symbol.asyncIterator]();
+  proc.stdin.write(JSON.stringify({models})+'\n');
+  return {proc,replies};
+});
+const stream=createGzip({level:1});
+const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}));
+const rows=[],examples=[];
+let games=0,steps=0,deals=0;
+const begin=performance.now();
+function make(initial,index,spec) {
+  const seat=index%5;
+  const pool=Math.floor(index/5)%4;
+  const styles=Array(5).fill('rule');
+  if(pool>=2) styles[(seat+1)%5]='v5';
+  if(pool===3) styles[(seat+3)%5]='B';
+  styles[seat]=spec;
+  return {state:initial,index,seat,pool,spec,styles,m:memory(),log:[],pending:null,branches:0,
+    stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
+}
+function apply(g,o,move) {
+  const {seat,round}=o;
+  const {action,fallback}=resolve(o,move.i);
+  assert.ok(!fallback,'illegal move');
+  const ids=action.ids??[],m=g.stats;
+  if(g.pending && g.pending.round!==round) {
+    if(seat===g.pending.seat) {
+      m.retained++;
+      if(ids.length===o.hand.length) m.closed++;
+    }
+    g.pending=null;
+  }
+  if(seat===g.seat) {
+    m.moves++;
+    m.us+=move.us;
+    m.changed+=Number(!!move.changed);
+    if(o.actions[0].ids?.length===o.hand.length) {
+      m.finish++;
+      m.missed+=Number(ids.length!==o.hand.length);
+    } else if(ally(o)&&o.counts[o.last.seat]>0&&o.actions.length>1) {
+      m.chances++;
+      if(!ids.length) {m.yields++;g.pending={round,seat:o.last.seat};}
+    }
+  }
+  g.state=hong3.apply(g.state,seat,action);
+  record(g.m,o,ids);
+  g.log.push([seat,round,ids]);
+  assert.ok(g.log.length<=270);
+}
+async function play(batch) {
+  const all=batch.slice();
+  let active=batch;
+  while(active.length) {
+    const packets=seats.map(()=>[]),list=seats.map(()=>[]);
+    for(const g of active) {
+      const o=observe(g.state);
+      const mode=g.styles[o.seat];
+      packets[o.seat].push(wire(o,g.m,mode));
+      list[o.seat].push([g,o]);
+    }
+    const next=[];
+    await Promise.all(seats.map(async({proc,replies},s)=>{
+      if(!packets[s].length) return;
+      proc.stdin.write(JSON.stringify(packets[s])+'\n');
+      const reply=await replies.next();
+      assert.ok(!reply.done);
+      const moves=JSON.parse(reply.value);
+      assert.equal(moves.length,list[s].length);
+      for(let j=0;j<moves.length;j++) {
+        const [g,o]=list[s][j],move=moves[j];
+        if(move.options?.length && g.branches<2) {
+          // Only fork at the current decision, never select from the future.
+          const option=move.options[(g.index+g.branches)%move.options.length];
+          const alt={...g,parent:g,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
+            log:g.log.slice(),styles:g.styles.slice()};
+          alt.styles[g.seat]='B';
+          g.branches++;
+          if(g.branches===2) g.styles[g.seat]='B';
+          apply(alt,o,{i:option.i,us:0});
+          all.push(alt);
+          if(!alt.state.winner) next.push(alt);
+        }
+        apply(g,o,move);
+        if(!g.state.winner) next.push(g);
+      }
+    }));
+    active=next;
+  }
+  for(const g of all) {
+    const {seat,state,stats}=g;
+    const score=estimateScores(state)[seat];
+    if(train && g.parent) {
+      const base=estimateScores(g.parent.state)[seat],prior=g.parent.stats;
+      examples.push([g.x,score-base,Number(score>0)-Number(base>0),
+        stats.retained-prior.retained,stats.closed-prior.closed]);
+    } else if(!train) {
+      const role=seat===state.heartOwner?(seat===state.diamond?'solo':'heart'):
+        seat===state.diamond?'diamond':state.heartOwner===state.diamond?'vsSolo':'ordinary';
+      rows.push({index:g.index,seat,role,score,policy:g.spec,pool:g.pool,...stats});
+    }
+    const row=[g.index,g.parent?'branch':g.spec,g.log];
+    if(!stream.write(JSON.stringify(row)+'\n')) await once(stream,'drain');
+    games++;
+    steps+=g.log.length;
+  }
+}
+try {
+  let batch=[],index=-1;
+  for await(const line of createInterface({input:createReadStream(file(set+'.private'))})) {
+    index++;
+    if(Math.floor(index*parts/sizes[set])!==part) continue;
+    const initial=start(JSON.parse(line));
+    for(const spec of specs) batch.push(make(initial,index,spec));
+    deals++;
+    if(batch.length>=96) {await play(batch);batch=[];}
+    if(deals%1000===0) console.log(tag,part,deals);
+  }
+  if(batch.length) await play(batch);
+  assert.equal(deals,sizes[set]/parts);
+  stream.end();
+  await job;
+  const stats={set,deals,games,steps,examples:examples.length,seconds:(performance.now()-begin)/1000};
+  writeFileSync(prefix+'.stats.json',JSON.stringify(stats),{flag:'wx'});
+  writeFileSync(prefix+(train?'.samples':'.rows'),JSON.stringify(train?examples:rows),{flag:'wx',mode:0o600});
+  console.log(stats);
+} finally {
+  for(const {proc} of seats) proc.stdin.end();
+}

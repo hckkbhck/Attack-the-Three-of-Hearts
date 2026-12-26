@@ -1,0 +1,114 @@
+import {decide,summary,update} from '../history/model.mjs';
+import b from '../history/candidate.json' with {type:'json'};
+import {ally} from '../policy.mjs';
+import {createDeck} from '../../engine/core/cards.ts';
+import {singleValue,pattern,isHeartThree} from '../../engine/hong3/cards.ts';
+
+const deck=createDeck();
+export function memory() {
+  return {h:summary(),pairs:Array(5).fill(0),passes:Array(5).fill(0),leaders:Array(5).fill(0),
+    seen:Array(22).fill(0),pair:0};
+}
+export function record(m,o,ids) {
+  const s=o.seat;
+  if(!o.last) m.leaders[s]++;
+  if(m.h.round!==o.round) m.pair=0;
+  if(!ids.length && m.pair) m.passes[s]++;
+  if(ids.length) {
+    const cards=ids.map(i=>deck[i]);
+    m.pair=Number(pattern(cards,5).kind==='pair');
+    m.pairs[s]+=m.pair;
+    for(const c of cards) m.seen[singleValue(c,5)]++;
+  }
+  update(m.h,s,o.round,ids,o.counts[s],o.diamond);
+}
+
+const key=c=>c.suit==='J'?0:c.rank;
+function describe(o,m,index) {
+  const ids=o.actions[index].ids??[];
+  const cards=ids.map(i=>deck[i]);
+  const rest=o.hand.filter(c=>!ids.includes(c.id));
+  const p=pattern(cards,5);
+  const groups=new Set(rest.map(key));
+  const split=cards.length>0 && groups.has(key(cards[0]));
+  const power=p?.value??0;
+  const unseen=p?.kind==='single' ? deck.filter(c=>singleValue(c,5)>power).length-
+    m.seen.slice(power+1).reduce((s,n)=>s+n,0)-o.hand.filter(c=>singleValue(c,5)>power).length : 0;
+  return {index,n:ids.length,power,split,pair:p?.kind==='pair',bomb:p?.kind==='bomb',
+    single:p?.kind==='single',close:groups.size===1,groups:groups.size,unseen,
+    rest:rest.length,high:rest.filter(c=>singleValue(c,5)>=16).length,
+    pairLeft:rest.length>groups.size,reveal:cards.some(isHeartThree)};
+}
+
+function actionVector(a) {
+  return [a.n,a.power,+a.split,+a.pair,+a.bomb,+a.single,+a.close,a.groups,a.unseen,
+    a.rest,a.high,+a.pairLeft,+a.reveal];
+}
+
+export function candidates(o,m,base) {
+  const {seat,hand,counts,last,diamond}=o;
+  if(o.opening || o.actions.length<2 || o.actions[0].ids?.length===hand.length) return [];
+  const heart=o.heart??(hand.some(isHeartThree)?seat:null);
+  const red=i=>i===diamond||i===heart;
+  const order=[1,2,3,4].map(k=>(seat+k)%5).filter(i=>counts[i]>0);
+  const friends=order.filter(i=>heart!==null&&red(i)===red(seat));
+  const foes=order.filter(i=>heart!==null?red(i)!==red(seat):i===diamond);
+  const mate=friends[0],next=order[0],threat=foes.slice().sort((i,j)=>counts[i]-counts[j])[0];
+  const friendly=ally(o)&&counts[last.seat]>0;
+  const urgent=counts[threat]<=2;
+  const feed=friends.includes(next)&&counts[next]<=2;
+  if(hand.length>5&&!urgent&&!feed&&!friendly) return [];
+  const all=o.actions.map((_,i)=>describe(o,m,i));
+  const a=all[base];
+  const alternatives=new Set();
+  const add=x=>{if(x&&x.index!==base) alternatives.add(x);};
+  if(friendly && a.n) add(all.at(-1));
+  if(friendly && !a.n && !urgent) return [];
+  const clean=all.filter(x=>x.n&&!x.split);
+  if(feed&&!last) add(clean.find(x=>x.n===counts[next]&&!x.bomb));
+  if(urgent) {
+    add(clean.find(x=>x.n!==counts[threat]&&!x.bomb));
+    add(clean.filter(x=>!x.bomb).sort((x,y)=>y.power-x.power)[0]);
+  }
+  // Taking the lead can leave a single intact group, including a final pair.
+  if(hand.length<=5) {
+    add(all.filter(x=>x.n&&x.close).sort((x,y)=>y.power-x.power)[0]);
+    add(clean.find(x=>x.pair));
+    add(clean.filter(x=>x.single).at(-1));
+    if(!last) add(clean.find(x=>x.single));
+    if(last && a.bomb && !urgent) add(all.at(-1));
+  }
+  const ctx=[+!!last,+!!friendly,+urgent,+feed,+red(seat),+(heart===diamond),
+    +(heart!==null),o.finish.length,hand.length,order.length,counts[next],counts[mate]??0,
+    counts[threat]??0,+(next===threat),last?.cards.length??0,
+    m.pairs[seat],m.passes[threat]??0,m.pairs[threat]??0,m.leaders[seat],
+    m.leaders[mate]??0,m.h.high[threat]??0,m.passes[mate]??0,
+    m.h.cap[threat]??22,counts[last?.seat]??0,m.leaders[threat]??0];
+  return [...alternatives].map(x=>({i:x.index,x:[...ctx,...actionVector(a),...actionVector(x),
+    +(x.n===counts[threat]),+(x.n===counts[mate]),+(x.close&&x.unseen===0&&x.single)]}));
+}
+
+export function predict(model,x) {
+  let sum=model.bias;
+  for(const tree of model.trees) {
+    let node=0;
+    while(tree[node][0]>=0) {
+      const [f,t,l,r]=tree[node];
+      node=x[f]<=t?l:r;
+    }
+    sum+=tree[node][1];
+  }
+  return sum;
+}
+export function act(o,m,mode,model) {
+  const base=decide(o,m.h,mode==='rule'||mode==='v5'?mode:'history',b.model);
+  if(['rule','v5','B'].includes(mode)) return {i:base};
+  const options=candidates(o,m,base);
+  if(mode==='explore') return {i:base,options};
+  let i=base,best=model.margin;
+  for(const a of options) {
+    const value=predict(model,a.x);
+    if(value>best) {best=value;i=a.i;}
+  }
+  return {i,changed:i!==base};
+}
