@@ -16,7 +16,7 @@ test('hidden heart moves without changing observation, legal ids or policy', () 
     s.heartOwner=i;
     assert.deepEqual(observe(s),o);
     assert.deepEqual(Object.keys(o).sort(),'actions counts diamond finish hand heart last opening round seat'.split(' '));
-    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1),Array(40).fill(1),Array(80).fill(1)])
+    for(const style of ['rule','attack','safe','coop','random','rush',Array(11).fill(1),Array(40).fill(1),Array(80).fill(1),Array(128).fill(1)])
       assert.equal(choose(o,style),choose(observe(s),style));
     for(const id of [-1,'0',null,Infinity,o.actions.length]) {
       const r=resolve(o,id);
@@ -47,4 +47,24 @@ test('teacher protocol rejects stale turns, secrets, malformed ids and timeouts'
     assert.equal(hong3.validate(next,next.turn,result.action),null);
   }
   assert.deepEqual(await requestAction(next,history,()=>0,()=>false),{stale:true});
+});
+
+import { withCandidate } from '../ai/policy.mjs';
+import { Rng } from '../engine/core/rng.ts';
+import { readFileSync } from 'node:fs';
+test('browser candidate matches referee, other counts remain unchanged',()=>{
+  const weights=JSON.parse(readFileSync('ai/v3.json')).weights;
+  const game=withCandidate(weights);
+  for(const n of [3,4,5]) for(let seed=0;seed<30;seed++) {
+    let state=game.setup({players:Array(n).fill({}),options:{},seed});
+    while(!state.winner) {
+      const seat=state.turn,v=game.view(state,seat);
+      const move=game.bot(v,seat,new Rng(0));
+      if(n===5) {
+        const o=observe(state);
+        assert.deepEqual(move,o.actions[choose(o,weights)]);
+      } else assert.deepEqual(move,hong3.bot(v,seat,new Rng(0)));
+      state=game.apply(state,seat,move);
+    }
+  }
 });

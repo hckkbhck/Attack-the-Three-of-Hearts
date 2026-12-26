@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { Table } from '../engine/core/table';
 import { createDeck } from '../engine/core/cards';
 import { hong3 } from '../engine/hong3';
+import { withCandidate } from '../ai/policy.mjs';
+import checkpoint from '../ai/v3.json';
 import { cleanPlayerName, normalizeRoomCode, type RoomSnapshot } from '../protocol';
 import { useOnline, online } from './online';
 import { PlayingCard } from './components/PlayingCard';
@@ -12,6 +14,7 @@ import { Board, readStats } from './Board';
 import './components/components.css';
 import './style.css';
 
+const experiment = new URLSearchParams(location.search).get("ai") === "candidate";
 const botNames = ['我', '橘子', '团团', '小青', '豆包'];
 const hero = ['S4', 'D3', 'H3', 'H5'].map(code =>
   createDeck().find(card => card.suit + card.rank === code)!);
@@ -37,7 +40,7 @@ function Lobby({ start }: { start: (n: number) => void }) {
           <i className="glint"/><i className="glint"/><i className="glint"/>
         </div>
         <h1>捣<span>红</span>三</h1>
-        <p className="motto">红桃五先出 · 全队脱局结算</p>
+        <p className="motto">{experiment && n === 5 ? `五人人机 · 训练版 v${checkpoint.version}` : "红桃五先出 · 全队脱局结算"}</p>
       </div>
       <div className="choices">
         <div className="switch" role="group" aria-label="对局人数">{[3,4,5].map(i =>
@@ -89,7 +92,8 @@ function Local({ count, leave }: { count: number; leave: () => void }) {
   const [matchNo, setMatchNo] = useState(1);
   const [table, setTable] = useState(() => makeTable());
   function makeTable(dealer?: number) {
-    return new Table(hong3, botNames.slice(0, count).map((name, i) => ({ name, isBot: i !== 0 })),
+    const game = count === 5 && experiment ? withCandidate(checkpoint.weights) : hong3;
+    return new Table(game, botNames.slice(0, count).map((name, i) => ({ name, isBot: i !== 0 })),
       { dealer }, { humanTimeoutMs: 20_000, onError: console.error });
   }
   const [, redraw] = useState(0);

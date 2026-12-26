@@ -5,7 +5,10 @@ import { Rng } from '../engine/core/rng.ts';
 // Only the referee calls this. No terminal observations or state references.
 export function observe(state) {
   if (state.hands.length !== 5 || state.winner) throw Error('expected active five-seat game');
-  const v = hong3.view(state, state.turn);
+  return fromView(hong3.view(state, state.turn));
+}
+
+function fromView(v) {
   const { seat, hand, counts, last, round, heart, diamond, finish, opening } = v;
   const actions = legalPlays(v).map(ids => ({type:'play', ids}));
   if (last) actions.push({type:'pass'});
@@ -88,13 +91,36 @@ function rankMove(o,weights) {
     const base=-power-(broken?6:bomb?4:split?2:0);
     const x=[1,power,+pair,+bomb,+split,+broken,+cards.some(isHeartThree),+(power>=.8)];
     const context=[1,+leading,+few,+urgency,+friendly];
-    if(weights.length>=80) context.push(+o.finish.length>0?1:0,
+    if(weights.length>=80) context.push(+(o.finish.length>0),
       +(o.heart===null),+(o.diamond===o.seat || o.heart===o.seat || o.hand.some(isHeartThree)),
       +!!(o.last && o.counts[o.last.seat]<=2),+(o.hand.length===2));
+    if(weights.length>=128) {
+      const heart=o.heart ?? (o.hand.some(isHeartThree)?o.seat:null);
+      const red=i=>i===o.diamond || i===heart;
+      const next=[1,2,3,4].map(i=>(o.seat+i)%5).find(i=>o.counts[i]>0);
+      const friend=heart!==null && red(next)===red(o.seat);
+      context.push(+(heart===o.diamond),+(friend && o.counts[next]<=2),
+        +(!friend && o.counts[next]===1),+(leading && few),
+        +(o.hand.length===3),+(o.last?.cards.length===2));
+    }
     let s=base;
     for(let j=0;j<context.length;j++) if(context[j])
       for(let k=0;k<8;k++) s+=weights[j*8+k]*x[k];
     return s;
   });
   return scores.indexOf(Math.max(...scores));
+}
+
+// Browser adapter. Only used for local, explicitly opted-in five-seat games.
+export function withCandidate(weights) {
+  return {...hong3,bot(v,seat,rng) {
+    if(v.counts.length===5 && !v.winner && v.seat===v.turn && seat===v.seat) {
+      try {
+        const o=fromView(v);
+        const id=choose(o,weights);
+        if(o.actions[id]) return o.actions[id];
+      } catch { /* fall back to the original rule policy */ }
+    }
+    return hong3.bot(v,seat,rng);
+  }};
 }

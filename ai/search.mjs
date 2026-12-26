@@ -11,7 +11,7 @@ const version=Number(stage);
 const config={
   2:[200000,40,10,250],
   3:[400000,80,10,500],
-  4:[1000000,80,15,1000]
+  4:[1000000,128,15,1000]
 };
 const [start,dims,rounds,batch]=config[version];
 const rng=new Rng(7100+version);
@@ -33,7 +33,9 @@ for(let r=0;r<rounds;r++) {
   for(let p=0;p<population;p++) {
     const candidate=candidates[p];
     for(let i=0;i<batch;i++) {
-      const seed=start+r*batch+i;
+      // V4 uses one fresh deal per mirrored pair and centers paired returns.
+      const block=version===4?r*population/2+Math.floor(p/2):r;
+      const seed=start+block*batch+i;
       const seat=i%5;
       const styles=Array(5).fill('rule');
       if(version>=3 && i%4===0) styles[(seat+1)%5]=prior;
@@ -47,6 +49,11 @@ for(let r=0;r<rounds;r++) {
       const log={seed,r,p,seat,dealer,initial,steps:steps.map(s=>[s.seat,s.round,s.index,s.action.ids??[]]),scores,winner,finish};
       if(!out.write(JSON.stringify(log)+'\n')) await once(out,'drain');
     }
+  }
+  if(version===4) for(let p=0;p<population;p+=2) {
+    const avg=(candidates[p].utility+candidates[p+1].utility)/2;
+    candidates[p].utility-=avg;
+    candidates[p+1].utility-=avg;
   }
   const best=[...candidates].sort((a,b)=>b.utility-a.utility).slice(0,elite);
   const before=center;
