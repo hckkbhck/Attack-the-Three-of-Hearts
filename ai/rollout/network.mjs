@@ -9,7 +9,9 @@ export function utility(net,x,r) {
   return hidden(h,v,c).reduce((t,a,i)=>t+a*u[i][r],0);
 }
 export function permit(nets,mode,[r,a,b],z) {
-  const delta=key=>utility(nets[key],b,r)-utility(nets[key],a,r);
+  const wide=mode.startsWith('rollWide');
+  if(wide) mode=mode.replace('Wide','');
+  const delta=key=>utility(nets[(wide?'wide':'')+key],b,r)-utility(nets[(wide?'wide':'')+key],a,r);
   const value=()=>[91,137].every(i=>delta('value'+i)>.1);
   const policy=()=>[91,137].every(i=>delta('policy'+i)>.3);
   if(mode==='rollValue')return value();

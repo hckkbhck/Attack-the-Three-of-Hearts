@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {utility} from './network.mjs';
-for(const name of ['policy91','policy137','value91','value137']){
+for(const key of ['policy91','policy137','value91','value137']){
+  const name=(process.argv.includes('--large')?'wide':'')+key;
   const p=process.argv[2]+'/'+name;
   const net=JSON.parse(readFileSync(p+'.json'));
   const [xs,rs,ts]=JSON.parse(readFileSync(p+'.verify'));

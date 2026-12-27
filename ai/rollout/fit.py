@@ -15,17 +15,20 @@ def read(tag):
     y=np.array([a[1:] for a in rows])
     assert x.shape==(len(rows),2,42) and np.isfinite(x).all()
     return x,r,y
+large='--large' in sys.argv
+h1,h2=(256,224) if large else (128,96)
 sets=[read('fit8'),read('fit9')]
+if large: sets[1]=tuple(np.concatenate(t) for t in zip(sets[1],read('more9')))
 mu=np.vstack([a[0] for a in sets]).mean((0,1))
 sd=np.vstack([a[0] for a in sets]).std((0,1)).clip(.3)
 def train(seed,objective):
     begin=time.perf_counter()
     rng=np.random.default_rng(seed)
-    w=rng.normal(size=(42,128))*.075
-    b=np.zeros(128)
-    v=rng.normal(size=(128,96))*.06
-    c=np.zeros(96)
-    u=rng.normal(size=(96,3))*.045
+    w=rng.normal(size=(42,h1))*.075
+    b=np.zeros(h1)
+    v=rng.normal(size=(h1,h2))*.06
+    c=np.zeros(h2)
+    u=rng.normal(size=(h2,3))*.045
     params=[w,b,v,c,u]
     m=[np.zeros_like(p) for p in params]
     s=[np.zeros_like(p) for p in params]
@@ -53,16 +56,16 @@ def train(seed,objective):
                 dy=(g*weights[ids]/len(ids))[:,None]*np.eye(3)[r[ids]]
                 dl=(dy@u.T)[:,None,:]*np.array([-1,1])[None,:,None]*(1-l*l)
                 dh=(dl@v.T)*(1-h*h)
-                grads=[z[ids].reshape(-1,42).T@dh.reshape(-1,128),dh.sum((0,1)),
-                       h.reshape(-1,128).T@dl.reshape(-1,96),dl.sum((0,1)),d.T@dy]
+                grads=[z[ids].reshape(-1,42).T@dh.reshape(-1,h1),dh.sum((0,1)),
+                       h.reshape(-1,h1).T@dl.reshape(-1,h2),dl.sum((0,1)),d.T@dy]
                 step+=1
                 for j,(a,grad) in enumerate(zip(params,grads)):
                     m[j]=.9*m[j]+.1*grad
                     s[j]=.999*s[j]+.001*grad**2
-                    a-=.0015*(m[j]/(1-.9**step)/(np.sqrt(s[j]/(1-.999**step))+1e-8)+.005*a)
+                    a-=(.0007 if large else .0015)*(m[j]/(1-.9**step)/(np.sqrt(s[j]/(1-.999**step))+1e-8)+.005*a)
             t=forward(np.arange(len(r)))[3]
             print(seed,objective,stage,epoch+1,'train reward',float(np.mean(reward/(1+np.exp(-t)))),'positive',float(np.mean(t>0)),flush=True)
-        name=f'{objective}{seed}'+('' if stage else '-warm')
+        name=('wide' if large else '')+f'{objective}{seed}'+('' if stage else '-warm')
         checkpoint=dict(mean=mu.tolist(),sd=sd.tolist(),arrays=[a.tolist() for a in params],seed=seed,objective=objective,parameters=sum(a.size for a in params))
         with (root/(name+'.json')).open('x') as f:json.dump(checkpoint,f,separators=(',',':'))
         if stage:

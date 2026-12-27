@@ -53,9 +53,9 @@ if(redTrial) {
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
-if(specs.some(s=>/\/roll(Value|Policy|Joint)$/.test(s))) {
+for(const prefix of ['', 'wide']) if(specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint)$/.test(s))) {
   for(const key of ['value91','value137','policy91','policy137'])
-    models[key]=JSON.parse(readFileSync(file(key+'.json')));
+    models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
 if(neural) {
   const r=readFileSync(file('R.json'));
