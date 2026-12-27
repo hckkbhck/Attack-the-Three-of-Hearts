@@ -53,6 +53,10 @@ if(redTrial) {
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
+if(specs.some(s=>/\/roll(Value|Policy|Joint)$/.test(s))) {
+  for(const key of ['value91','value137','policy91','policy137'])
+    models[key]=JSON.parse(readFileSync(file(key+'.json')));
+}
 if(neural) {
   const r=readFileSync(file('R.json'));
   assert.equal(createHash('sha256').update(r).digest('hex'),'9aa1b40415e173a0c8cb9e33c9eff32c41449375cacad4c1d6ddc6608d1b7e20');

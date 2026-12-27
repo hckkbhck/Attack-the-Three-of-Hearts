@@ -1,3 +1,4 @@
+import {permit} from './network.mjs';
 import {worlds} from '../neural/belief.mjs';
 import {neural,role} from '../neural/policy.mjs';
 import {choose as pick} from '../squad/gate.mjs';
@@ -50,6 +51,6 @@ export function rollout(o,m,mode,models) {
   const x=[r,[...a,...z.map(v=>-v/2)],[...b,...z.map(v=>v/2)]];
   const summary={trials:n,plies:Math.round(z[7]*n)};
   if(mode==='collect9') return {i,options:[{i:j,x}],...summary};
-  const change=z[0]>.45&&z[5]>z[6]&&!ally(o);
+  const change=!ally(o)&&(['roll2','roll6'].includes(mode)?z[0]>.45&&z[5]>z[6]:permit(models,mode,x,z));
   return {i:change?j:i,changed:change,...summary};
 }
