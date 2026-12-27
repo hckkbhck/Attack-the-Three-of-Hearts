@@ -33,7 +33,8 @@ for tag in sys.argv[2:]:
                 def points(spec):
                     return sum(v for j,v in enumerate(rows[i,spec]['scores']) if row['red'][j]==red)
                 x,y=points(base),points(s)
-                for group in ['opponentShort' if threat else 'other','late' if left[seat]<=4 else 'middle',
+                revealed=any(14 in cards for _,_,cards in old[:k])  # engine/core/cards.ts H3
+                for group in ['publicHeart' if revealed else 'hiddenHeart','opponentShort' if threat else 'other','late' if left[seat]<=4 else 'middle',
                               'soloTable' if sum(row['red'])==1 else 'duoTable','pool'+str(row['pool'])]:
                     tally[s+' '+group].update(n=1,points=y-x,wins=int(y>0)-int(x>0),
                         losses=int(y<0)-int(x<0),severe=int(y<=-4)-int(x<=-4))
