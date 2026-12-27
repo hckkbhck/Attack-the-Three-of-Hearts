@@ -74,3 +74,14 @@ test('gate features omit all risk and terminal simulation inputs',()=>{
   a.fill(NaN,30);b.fill(NaN,30);
   assert.deepEqual(gateFeatures(a,b),x);
 });
+
+import {decide as gateChoice} from '../ai/budget/gate.mjs';
+test('a solo override requires visible own dual identity and positive preference in both fits',()=>{
+  const a=Array(30).fill(0);
+  const model=v=>({mean:Array(43).fill(0),sd:Array(43).fill(1),arrays:[Array.from({length:43},()=>[0]),[0],[[0]],[0],[[0,0,0,0]],[0,0,0,v]]});
+  const weights={lite211:model(1),lite317:model(1)};
+  assert.equal(gateChoice('rollSolo',weights,a,a),'keep');
+  a[3]=1;
+  assert.equal(gateChoice('rollSolo',weights,a,a),'switch');
+  assert.equal(gateChoice('rollSolo',{...weights,lite211:model(-1)},a,a),'keep');
+});

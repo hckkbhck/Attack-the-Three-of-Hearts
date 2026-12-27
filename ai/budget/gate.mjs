@@ -15,6 +15,8 @@ export function decide(mode,models,a,b){
   const x=features(a,b);
   const p=[211,317].map(seed=>predict(models[(mode==='rollMax'?'max':'lite')+seed],x));
   const both=(i,t)=>p.every(v=>v[i]>t);
+  if(mode==='rollSelective')return both(2,.03)&&both(1,-2)?'search':'keep';
+  if(mode==='rollSolo')return a[3]&&both(3,.10)?'switch':'keep';
   if(mode==='rollValueFast')return both(0,.25)?'switch':'keep';
   if(mode==='rollClone')return both(1,-.7)?'switch':'keep';
   if(mode==='rollRank')return both(3,.10)?'switch':'keep';

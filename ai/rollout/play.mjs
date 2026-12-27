@@ -45,7 +45,7 @@ export function compare(o,m,i,j,n,response) {
 export function rollout(o,m,mode,models) {
   const r=role(o);
   if(mode==='rollDone')return rollout(o,m,r?'rollPolicy':'rollJoint',models);
-  const budget=['rollFirst','rollValueFast','rollRank','rollClone','rollBlend','rollGate','rollMax'].includes(mode);
+  const budget=['rollFirst','rollValueFast','rollRank','rollClone','rollBlend','rollGate','rollMax','rollSelective','rollSolo'].includes(mode);
   const early=budget||['rollCollect','rollSmall','rollBig','rollTight'].includes(mode);
   if(early&&o.hand.length<=4)return rollout(o,m,r?'rollPolicy':'rollJoint',models);
   const weighted=early||mode==='rollWeighted';
