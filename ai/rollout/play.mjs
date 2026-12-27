@@ -43,19 +43,21 @@ export function compare(o,m,i,j,n,response) {
 }
 export function rollout(o,m,mode,models) {
   const r=role(o);
-  const weighted=mode==='rollWeighted';
-  if(weighted)mode=r?'rollPolicy':'rollJoint';
+  const early=['rollCollect','rollSmall','rollBig','rollTight'].includes(mode);
+  if(early&&o.hand.length<=4)return rollout(o,m,r?'rollPolicy':'rollJoint',models);
+  const weighted=early||mode==='rollWeighted';
+  if(weighted&&!early)mode=r?'rollPolicy':'rollJoint';
   const base=()=>pick(o,m,r?'D':'G2',models).i;
-  if(o.hand.length>4||o.counts.reduce((a,b)=>a+b,0)>16||o.actions.length<2||
+  if((early?o.hand.length>9:o.hand.length>4||o.counts.reduce((a,b)=>a+b,0)>16)||o.actions.length<2||
     o.actions[0].ids?.length===o.hand.length||o.opening) return {i:base()};
-  const {i,options}=neural(o,m,'collect8',models);
-  if(!options?.length) return {i};
+  const {i,options}=neural(o,m,early?'early':'collect8',models);
+  if(!options?.length||(early&&r!==2&&!options[0].x[1][0]&&!options[0].x[1][2]&&!options[0].x[1][4])) return {i};
   const {i:j,x:[,a,b]}=options[0];
-  const n=mode==='roll2'?2:6;
+  const n=early?4:mode==='roll2'?2:6;
   const z=compare(o,m,i,j,n,weighted?models.response:null);
   const x=[r,[...a,...z.map(v=>-v/2)],[...b,...z.map(v=>v/2)]];
   const summary={trials:n,plies:Math.round(z[7]*n)};
-  if(mode==='collect9') return {i,options:[{i:j,x}],...summary};
+  if(mode==='collect9'||mode==='rollCollect') return {i,options:[{i:j,x}],...summary};
   const change=!ally(o)&&(['roll2','roll6'].includes(mode)?z[0]>.45&&z[5]>z[6]:permit(models,mode,x,z));
   return {i:change?j:i,changed:change,...summary};
 }

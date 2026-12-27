@@ -21,7 +21,7 @@ function logit(net,x,r) {
 export function neural(o,m,mode,models) {
   const r=role(o),base=choose(o,m,r?'D':'G2',models).i;
   const hold={i:base};
-  if(o.opening||o.hand.length>7||o.actions.length<2||o.actions[0].ids?.length===o.hand.length) return hold;
+  if(o.opening||o.hand.length>(mode==='early'?9:7)||o.actions.length<2||o.actions[0].ids?.length===o.hand.length) return hold;
   const other=r?redPlay(o,m,'R',models).i:choose(o,m,'deep',models).i;
   const h=o.hand.some(isHeartThree)?o.seat:o.heart;
   const friend=s=>h!==null&&((s===o.diamond||s===h)===!!r);
@@ -39,7 +39,7 @@ export function neural(o,m,mode,models) {
     Math.min(...order.map(s=>o.counts[s])),m.h.high[order[0]],m.passes[order[0]]];
   const vector=a=>[...ctx,...actionVector(a),...risk(o,a,draws)];
   const x=[r,vector(moves[base]),vector(alt)];
-  if(mode==='collect8') return {i:base,options:[{i:alt.index,x}]};
+  if(mode==='collect8'||mode==='early') return {i:base,options:[{i:alt.index,x}]};
   const net=models[mode];
   if(net.requireConflict&&(!flags[0]||flags[2]||moves[base].close||alt.split)) return hold;
   const change=logit(net,x[2],r)-logit(net,x[1],r)>net.margin;

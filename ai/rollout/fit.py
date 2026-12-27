@@ -15,10 +15,14 @@ def read(tag):
     y=np.array([a[1:] for a in rows])
     assert x.shape==(len(rows),2,42) and np.isfinite(x).all()
     return x,r,y
+early='--early' in sys.argv
 large='--large' in sys.argv
 h1,h2=(256,224) if large else (128,96)
-sets=[read('fit8'),read('fit9')]
-if large: sets[1]=tuple(np.concatenate(t) for t in zip(sets[1],read('more9')))
+sets=[None if early else read('fit8'),read('fit9')]
+if large and not early: sets[1]=tuple(np.concatenate(t) for t in zip(sets[1],read('more9')))
+if early:
+    h1,h2=(320,288) if large else (128,96)
+    sets=[sets[1],read('fit12')]
 mu=np.vstack([a[0] for a in sets]).mean((0,1))
 sd=np.vstack([a[0] for a in sets]).std((0,1)).clip(.3)
 def train(seed,objective):
@@ -65,7 +69,7 @@ def train(seed,objective):
                     a-=(.0007 if large else .0015)*(m[j]/(1-.9**step)/(np.sqrt(s[j]/(1-.999**step))+1e-8)+.005*a)
             t=forward(np.arange(len(r)))[3]
             print(seed,objective,stage,epoch+1,'train reward',float(np.mean(reward/(1+np.exp(-t)))),'positive',float(np.mean(t>0)),flush=True)
-        name=('wide' if large else '')+f'{objective}{seed}'+('' if stage else '-warm')
+        name=(('big' if large else 'small') if early else ('wide' if large else ''))+f'{objective}{seed}'+('' if stage else '-warm')
         checkpoint=dict(mean=mu.tolist(),sd=sd.tolist(),arrays=[a.tolist() for a in params],seed=seed,objective=objective,parameters=sum(a.size for a in params))
         with (root/(name+'.json')).open('x') as f:json.dump(checkpoint,f,separators=(',',':'))
         if stage:

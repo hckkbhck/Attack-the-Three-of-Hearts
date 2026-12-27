@@ -1,11 +1,12 @@
 import {roster} from '../squad/protocol.mjs';
 export const sizes={source12:1600,cal12:640,probe12:400,fit12:2400,dev12:640,seal12:1600,smoke9:32,dev9:320,fit9:2400,tune9:640,more9:4800,extra9:800,alpha9:1200,beta9:1200,fit8:3600,dev8:1200,more8:7200,tune8:1200,test8:3600};
-export function table(s,i,spec,train) {
+export function table(s,i,spec,train,early=false) {
   const pool=Math.floor(i/4)%4;
   let normal=['G2','E','deep','D'][pool],red=['D','R','D','R'][pool];
-  const targetRed=i%2===1;
+  const targetRed=i%2===1||(early&&train&&s.heartOwner===s.diamond);
+  if(early&&pool===3){normal='rollJoint';red='rollPolicy';}
   if(train) {
-    if(targetRed) red='D'; else normal='G2';
+    if(targetRed) red=early?'rollPolicy':'D'; else normal=early?'rollJoint':'G2';
   } else {
     const [side,mode]=spec.split('/');
     if(side==='red') red=mode; else normal=mode;
@@ -15,5 +16,5 @@ export function table(s,i,spec,train) {
     if(targetRed) a.seat=i%4===1?s.heartOwner:s.diamond;
     a.styles[a.seat]='collect8';
   }
-  return {...a,pool,back:targetRed?'D':'G2'};
+  return {...a,pool,back:early?(targetRed?'rollPolicy':'rollJoint'):targetRed?'D':'G2'};
 }
