@@ -9,13 +9,16 @@ sources={'9':['D','E','deep','R','G2','netSafe'],'10':['fit8','fit9','more9'],'1
 if int(stage)>=12:
     sets={'12':['source12','cal12','probe12'],'13':['fit12','dev12'],'14':['seal12']}
     sources={'12':['d1769be','public actions'],'13':['fit9','fit12'],'14':['frozen development selection']}
+if int(stage)>=15:
+    sets={'15':['fit15','dev15'],'16':['trial15'],'17':['seal15']}
+    sources={'15':['d05d6dc','fit12','fit15'],'16':['training-only model selection'],'17':['frozen developer selection']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
        if f.is_file() and not f.is_symlink() and f.suffix in allowed and f.name!='manifest.json'
        and (stage!='9' or f.name.startswith(('smoke9','dev9','pre.','C.json','wave2-wide.json','guard2-','G2.json','R.json','netSafe.json')) or f.suffix=='.private')
        and not any(f.name.startswith(x) for s in sets if int(s)>int(stage) for x in sets[s] if f.suffix!='.private')}
-manifest=dict(stage=stage,source='review/five-response' if int(stage)>=12 else 'review/five-rollout',inputs=sources,files=files,
+manifest=dict(stage=stage,source='review/five-budget' if int(stage)>=15 else 'review/five-response' if int(stage)>=12 else 'review/five-rollout',inputs=sources,files=files,
     python=platform.python_version(),numpy=numpy.__version__,arch=platform.machine(),
     node=subprocess.check_output(['node','--version'],text=True).strip(),
     splits={k:json.loads((root/(k+'.stats.json')).read_text()) for s in sets if int(s)<=int(stage) for k in sets[s]})
@@ -27,7 +30,9 @@ with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
     z.extractall(tmp)
     d=Path(tmp)/'roll-data'
     for f,m in files.items():assert sha(d/f)==m['sha256']
-    if int(stage)>=10 and stage!="12":
+    if int(stage)>=15:
+        subprocess.run(['node','ai/budget/verify.mjs',d],check=True,stdout=subprocess.DEVNULL)
+    elif int(stage)>=10 and stage!="12":
         for flags in [[],['--large']]:
             subprocess.run(['node','ai/rollout/verify.mjs',d,*flags,*(['--early'] if int(stage)>=13 else [])],check=True,stdout=subprocess.DEVNULL)
     tag=sets[stage][-1]
