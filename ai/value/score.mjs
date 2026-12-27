@@ -7,10 +7,11 @@ import {singleValue,pattern,isHeartThree} from '../../engine/hong3/cards.ts';
 const deck=createDeck();
 export function memory() {
   return {h:summary(),pairs:Array(5).fill(0),passes:Array(5).fill(0),leaders:Array(5).fill(0),
-    seen:Array(22).fill(0),pair:0};
+    played:[],seen:Array(22).fill(0),pair:0};
 }
 export function record(m,o,ids) {
   const s=o.seat;
+  m.played.push(...ids);
   if(!o.last) m.leaders[s]++;
   if(m.h.round!==o.round) m.pair=0;
   if(!ids.length && m.pair) m.passes[s]++;
