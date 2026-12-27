@@ -1,3 +1,4 @@
+import {predict} from '../budget/gate.mjs';
 import {rollout} from '../rollout/play.mjs';
 import {role} from '../neural/policy.mjs';
 import {actionVector,describe,pressure} from '../value/score.mjs';
@@ -38,5 +39,18 @@ export function ranked(o,m,mode,models){
   const items=group(o,m,base.i,mode==='rollGatherLate');
   if(!items.length)return base;
   if(mode.startsWith('rollGather'))return {...base,options:items.slice(1).map(a=>({i:a.i,x:[r,items[0].v,a.v]}))};
-  throw Error('untrained ranking mode');
+  if(ally(o)||o.hand.length<=4)return base;
+  const wide=mode.endsWith('Wide');
+  const sigmoid=x=>1/(1+Math.exp(-x));
+  const score=([list,pair,value,save,win])=>{
+    if(mode.startsWith('rollList'))return list;
+    if(mode.startsWith('rollPair'))return pair;
+    return value+.8*sigmoid(save)+1.4*sigmoid(win);
+  };
+  const predictions=[401,619].map(s=>items.map(a=>predict(models[(wide?'large':'compact')+s],a.v)));
+  const gains=items.map((a,j)=>Math.min(...predictions.map(v=>score(v[j])-score(v[0]))));
+  const k=gains.indexOf(Math.max(...gains));
+  if(!k||gains[k]<(mode.startsWith('rollPair')?.20:.12))return base;
+  return {...base,i:items[k].i,rankSwitch:true};
+
 }

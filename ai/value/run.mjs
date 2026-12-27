@@ -57,6 +57,15 @@ for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15'
   for(const key of ['value91','value137','policy91','policy137'])
     models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
+if(set.endsWith('19')&&!train){
+  for(const size of ['compact','large']){
+    if(size==='large'&&!specs.some(s=>s.endsWith('Wide')))continue;
+    for(const seed of [401,619]){
+      const k=size+seed;
+      models[k]=JSON.parse(readFileSync(file(k+'.json')));
+    }
+  }
+}
 const budget=set.endsWith('15')&&!train;
 if(budget)for(const prefix of ['lite','max'])for(const seed of [211,317]){
   const k=prefix+seed;
@@ -136,6 +145,12 @@ function apply(g,o,move) {
   const {action,fallback}=resolve(o,move.i);
   assert.ok(!fallback,'illegal move');
   const ids=action.ids??[],m=g.stats;
+  if(move.rankSwitch){
+    const metric=g.metrics[seat];
+    assert.ok(!metric.rankSwitch);
+    metric.rankSwitch=1;
+    g.styles[seat]='rollDone';
+  }
   if(move.spent||move.direct){
     const metrics=g.metrics[seat];
     if(move.spent){
