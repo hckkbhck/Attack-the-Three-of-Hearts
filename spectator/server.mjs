@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {randomInt} from 'node:crypto';
+import {randomInt,createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -14,17 +14,38 @@ import {wire} from '../ai/value/wire.mjs';
 import {hong3,estimateScores} from '../engine/hong3.ts';
 import {observe,resolve as resolveMove} from '../ai/policy.mjs';
 import {createDeck,cardLabel} from '../engine/core/cards.ts';
-export const names=['rule','v5','B','C','D','E','deep','G2','R'];
+export const names=['rule','v5','B','C','D','E','deep','G2','R','netSafe'];
 const modelsDir=process.env.HONG3_MODELS||resolve('../解压数据/hong3-five-red-private/red-data');
 const label=c=>({id:c.id,text:cardLabel(c),red:c.suit==='H'||c.suit==='D'||c.rank===17});
 const deck=createDeck();
-function loadModels(){
+const neuralDir=resolve('../解压数据/hong3-five-neural-private/neural-data');
+const hashes={
+  C:'c71e2b723f278d1fee79a4e79948b85e7bd2de52d1c227d03d3872756bd1d60f',
+  D:'998b3391154b2a95fc74017c44abecf2fc0aac651dd6f3853be8ddadd0b33740',
+  E:'27f0ba97ed38d2cff5831d7c57a1d8e4d7d00eea4e66bd143fbb4e1b49bdc6d0',
+  deep:'70f1022001c65fb1c94fd04c90c1096dd4a2924ccf10c30b89c16b0dee30c3af',
+  G2:'de55fcb8fb2c60ab275eb9ca6171459d08f281a44ad1604b24b7e2eaa9b9b18f',
+  R:'9aa1b40415e173a0c8cb9e33c9eff32c41449375cacad4c1d6ddc6608d1b7e20',
+  netSafe:'ee4e1b6a7be08c1593da844f20d2e51c3b91d1b9f232aee2298c62f1bea809ab'
+};
+export function loadModels(neural=false,root=process.env.HONG3_NEURAL_MODELS||neuralDir){
   const entries=[['C','C.json',.12],['D','wave2-wide.json',.16],['E','guard2-team.json',.15],['deep','guard2-deep.json',.15],['G2','G2.json'],['R','R.json']];
-  return Object.fromEntries(entries.map(([name,file,margin])=>{const value=JSON.parse(readFileSync(join(modelsDir,file),'utf8'));return [name,margin===undefined?value:{...value,margin}]}));
+  if(neural) entries.push(['netSafe','netSafe.json']);
+  return Object.fromEntries(entries.map(([name,file,margin])=>{
+    const folder=neural?root:modelsDir;
+    const config=neural?'HONG3_NEURAL_MODELS':'HONG3_MODELS';
+    let bytes;
+    try {bytes=readFileSync(join(folder,file));}
+    catch {throw Error('无法读取 '+file+'，请检查 '+config+' 配置和权重目录');}
+    if(neural&&createHash('sha256').update(bytes).digest('hex')!==hashes[name])
+      throw Error(file+' 权重校验失败，请恢复第八阶段原始文件');
+    const value=JSON.parse(bytes.toString('utf8'));
+    return [name,margin===undefined?value:{...value,margin}];
+  }));
 }
-export async function runGame(styles,reveal=false){
+export async function runGame(styles,reveal=false,onDecision){
   if(!Array.isArray(styles)||styles.length!==5||styles.some(x=>!names.includes(x)))throw Error('选五个可用模型');
-  const models=loadModels();
+  const models=loadModels(styles.includes('netSafe'));
   const dir=mkdtempSync(join(tmpdir(),'hong3-spectator-')), bundle=join(dir,'seat.mjs');
   const seats=[];
   try{
@@ -51,6 +72,8 @@ export async function runGame(styles,reveal=false){
       const reply=await seat.replies.next();if(reply.done)throw Error('模型进程退出');
       const result=JSON.parse(reply.value)[0],{action,fallback}=resolveMove(o,result.i);
       if(fallback)throw Error('模型返回非法动作');
+      // Local test observer only. The HTTP handler never installs a callback.
+      onDecision?.(packet,result);
       const cards=(action.ids||[]).map(id=>label(deck[id]));
       const move={seat:s,round:o.round,cards,us:Math.round(result.us)};
       latest[s]=move;log.push(move);state=hong3.apply(state,s,action);record(m,o,action.ids||[]);snapshot(move);
