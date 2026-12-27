@@ -54,3 +54,14 @@ test('soft pass weights do not exclude legal assignments',()=>{
   assert.equal(weight([{s:0,hand:all}],[bin(21,6)],table),1);
   assert.throws(()=>wire(observe(s),{...memory(),declines:[-1]},'rollWeighted'));
 });
+
+test('only unseen card is public diamond three, leaving an empty shuffle bag',()=>{
+  const cards=start([0,Array.from({length:54},(_,i)=>i)]).hands.flat();
+  const diamond=cards.find(c=>c.suit==='D'&&c.rank===3);
+  const hand=cards.filter(c=>c.id!==diamond.id).slice(0,3);
+  const m=memory();
+  m.played=cards.filter(c=>c!==diamond&&!hand.includes(c)).map(c=>c.id);
+  const draws=worlds({seat:0,counts:[3,1,0,0,0],hand,diamond:1},m,4);
+  assert.equal(draws.length,4);
+  for(const w of draws)assert.deepEqual(w,[{s:1,hand:[diamond]}]);
+});
