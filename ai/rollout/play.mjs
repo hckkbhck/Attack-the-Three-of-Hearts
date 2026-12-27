@@ -1,3 +1,4 @@
+import {weight} from '../response/pass.mjs';
 import {permit} from './network.mjs';
 import {worlds} from '../neural/belief.mjs';
 import {neural,role} from '../neural/policy.mjs';
@@ -29,17 +30,21 @@ export function finish(state,root,move,style) {
   const score=estimateScores(s)[root];
   return [score/3+1.5*(score>0),+(score>0),+(score<0),+(s.finish[0]===root),steps];
 }
-export function compare(o,m,i,j,n) {
+export function compare(o,m,i,j,n,response) {
+  const weights=[];
   const results=worlds(o,m,n).map((w,k)=>{
+    weights.push(response?weight(w,m.declines,response):1);
     const state=hypothetical(o,w),style=k%2?'coop':'rule';
     const a=finish(state,o.seat,o.actions[i],style);
     const b=finish(state,o.seat,o.actions[j],style);
     return [...b.map((x,t)=>x-a[t]),+(b[0]>a[0]),+(b[0]<a[0]),a[4]+b[4]];
   });
-  return results[0].map((_,k)=>results.reduce((s,x)=>s+x[k],0)/n);
+  return results[0].map((_,k)=>results.reduce((s,x,t)=>s+x[k]*(k===7?1:weights[t]),0)/(k===7?n:weights.reduce((a,b)=>a+b,0)));
 }
 export function rollout(o,m,mode,models) {
   const r=role(o);
+  const weighted=mode==='rollWeighted';
+  if(weighted)mode=r?'rollPolicy':'rollJoint';
   const base=()=>pick(o,m,r?'D':'G2',models).i;
   if(o.hand.length>4||o.counts.reduce((a,b)=>a+b,0)>16||o.actions.length<2||
     o.actions[0].ids?.length===o.hand.length||o.opening) return {i:base()};
@@ -47,7 +52,7 @@ export function rollout(o,m,mode,models) {
   if(!options?.length) return {i};
   const {i:j,x:[,a,b]}=options[0];
   const n=mode==='roll2'?2:6;
-  const z=compare(o,m,i,j,n);
+  const z=compare(o,m,i,j,n,weighted?models.response:null);
   const x=[r,[...a,...z.map(v=>-v/2)],[...b,...z.map(v=>v/2)]];
   const summary={trials:n,plies:Math.round(z[7]*n)};
   if(mode==='collect9') return {i,options:[{i:j,x}],...summary};

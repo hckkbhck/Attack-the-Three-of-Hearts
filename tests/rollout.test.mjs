@@ -27,6 +27,8 @@ test('same public packet under a change to hidden assignments gives identical co
         const z=compare(o,m,0,1,6);
         assert.ok(z.every(Number.isFinite)&&z[7]>=2);
         assert.deepEqual(z,compare(twin,m,0,1,6));
+        const rates=Array(66).fill(.5);
+        assert.deepEqual(compare(o,m,0,1,6,rates),compare(twin,m,0,1,6,rates));
         assert.equal(JSON.stringify(o),before);
         for(const w of worlds(o,m,2)) {
           const sim=hypothetical(o,w);
@@ -41,4 +43,14 @@ test('same public packet under a change to hidden assignments gives identical co
     s=hong3.apply(s,s.turn,a);
   }
   assert.ok(checked);
+});
+
+import {weight,bin} from '../ai/response/pass.mjs';
+test('soft pass weights do not exclude legal assignments',()=>{
+  const s=start([0,Array.from({length:54},(_,i)=>i)]);
+  const all=s.hands.flat();
+  const table=Array(66).fill(.75);
+  assert.equal(weight([{s:0,hand:all}],[bin(8,6)],table),.25);
+  assert.equal(weight([{s:0,hand:all}],[bin(21,6)],table),1);
+  assert.throws(()=>wire(observe(s),{...memory(),declines:[-1]},'rollWeighted'));
 });
