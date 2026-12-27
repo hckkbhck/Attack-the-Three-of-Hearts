@@ -1,0 +1,19 @@
+import {roster} from '../squad/protocol.mjs';
+export const sizes={fit8:3600,dev8:1200,more8:7200,tune8:1200,test8:3600};
+export function table(s,i,spec,train) {
+  const pool=Math.floor(i/4)%4;
+  let normal=['G2','E','deep','D'][pool],red=['D','R','D','R'][pool];
+  const targetRed=i%2===1;
+  if(train) {
+    if(targetRed) red='D'; else normal='G2';
+  } else {
+    const [side,mode]=spec.split('/');
+    if(side==='red') red=mode; else normal=mode;
+  }
+  const a=roster(s,i,normal+'/'+red);
+  if(train) {
+    if(targetRed) a.seat=i%4===1?s.heartOwner:s.diamond;
+    a.styles[a.seat]='collect8';
+  }
+  return {...a,pool,back:targetRed?'D':'G2'};
+}

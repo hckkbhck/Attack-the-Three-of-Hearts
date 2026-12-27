@@ -1,3 +1,4 @@
+import {neural} from '../neural/policy.mjs';
 import {redPlay} from '../red/strategy.mjs';
 import {createInterface} from 'node:readline';
 import {choose} from '../squad/gate.mjs';
@@ -15,7 +16,7 @@ for await(const line of createInterface({input:process.stdin})) {
   const moves=batch.map(({o,m,mode})=>{
     if(o.seat!==seat||o.hand.length!==o.counts[seat]) throw Error('seat mismatch');
     const t=performance.now();
-    const move=['redExplore','R','R2'].includes(mode)?redPlay(o,m,mode,models):models.E?choose(o,m,mode,models):models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
+    const move=mode==='collect8'||mode.startsWith('net')?neural(o,m,mode,models):['redExplore','R','R2'].includes(mode)?redPlay(o,m,mode,models):models.E?choose(o,m,mode,models):models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
     move.us=(performance.now()-t)*1000;
     return move;
   });

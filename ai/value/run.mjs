@@ -21,16 +21,18 @@ const [dir,set,tag,...specs]=process.argv.slice(2);
 import {guardSizes} from '../guard/protocol.mjs';
 import {sizes as squadSizes,roster,track} from '../squad/protocol.mjs';
 import {sizes as redSizes,redTable,opponent} from '../red/protocol.mjs';
-const redTrial=Object.hasOwn(redSizes,set);
+import {sizes as neuralSizes,table} from '../neural/protocol.mjs';
+const neural=Object.hasOwn(neuralSizes,set);
+const redTrial=neural||Object.hasOwn(redSizes,set);
 const squad=redTrial||Object.hasOwn(squadSizes,set);
 const guard=squad||Object.hasOwn(guardSizes,set);
 const league=guard||Object.hasOwn(leagueSizes,set);
-const sizes=redTrial?redSizes:squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
+const sizes=neural?neuralSizes:redTrial?redSizes:squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
 const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -50,6 +52,15 @@ if(redTrial) {
   assert.equal(createHash('sha256').update(g).digest('hex'),'de55fcb8fb2c60ab275eb9ca6171459d08f281a44ad1604b24b7e2eaa9b9b18f');
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
+}
+if(neural) {
+  const r=readFileSync(file('R.json'));
+  assert.equal(createHash('sha256').update(r).digest('hex'),'9aa1b40415e173a0c8cb9e33c9eff32c41449375cacad4c1d6ddc6608d1b7e20');
+  models.R=JSON.parse(r);
+  for(const spec of specs) {
+    const name=spec.split('/')[1];
+    if(name?.startsWith('net')) models[name]=JSON.parse(readFileSync(file(name+'.json')));
+  }
 }
 if(squad) {
   for(const key of ['F','G','F2','G2']) if(specs.some(s=>s.split('/').includes(key))) {
@@ -79,7 +90,7 @@ const seats=Array.from({length:5},(_,seat)=>{
 });
 const stream=createGzip({level:1});
 const job=pipeline(stream,createWriteStream(prefix+'.gz',{flags:'wx',mode:0o600}));
-const rows=[],examples=[];
+const links=[],rows=[],examples=[];
 const latency=new Map(specs.map(spec=>[spec,[]]));
 let games=0,steps=0,deals=0;
 const begin=performance.now();
@@ -95,7 +106,7 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  const squadFields=redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  const squadFields=neural?table(initial,index,spec,train):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
   if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
   return {state:initial,index,seat,pool,spec,styles,...squadFields,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
@@ -157,9 +168,9 @@ async function play(batch) {
           const option=move.options[(league?(Math.floor(g.index/25)+g.branches):(g.index+g.branches))%move.options.length];
           const alt={...g,parent:g,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
             log:g.log.slice(),styles:g.styles.slice(),metrics:structuredClone(g.metrics)};
-          alt.styles[g.seat]=continuation;
+          alt.styles[g.seat]=g.back??continuation;
           g.branches++;
-          if(g.branches===limit) g.styles[g.seat]=continuation;
+          if(g.branches===limit) g.styles[g.seat]=g.back??continuation;
           apply(alt,o,{i:option.i,us:0});
           all.push(alt);
           if(!alt.state.winner) next.push(alt);
@@ -175,7 +186,14 @@ async function play(batch) {
     const score=estimateScores(state)[seat];
     if(train && g.parent) {
       const base=estimateScores(g.parent.state)[seat],prior=g.parent.stats;
-      if(redTrial) {
+      if(neural) {
+        const side=g.red[seat];
+        const reward=a=>[estimateScores(a.state).reduce((v,x,j)=>v+(a.red[j]===side?x:0),0),
+          +(a.red[a.state.finish[0]]===side),a.metrics.reduce((n,m,j)=>n+(a.red[j]===side?m.closed:0),0)];
+        const [t,f,c]=reward(g),[bt,bf,bc]=reward(g.parent);
+        examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc]);
+        links.push([g.index,seat,g.pool]);
+      } else if(redTrial) {
         const rewards=a=>[estimateScores(a.state).reduce((v,x,j)=>v+(a.red[j]?x:0),0),
           +a.red[a.state.finish[0]],a.metrics.reduce((n,m,j)=>n+(a.red[j]?m.closed:0),0)];
         const [t,f,c]=rewards(g),[bt,bf,bc]=rewards(g.parent);
@@ -189,7 +207,7 @@ async function play(batch) {
     } else if(g.metrics&&!train) {
       const scores=estimateScores(state);
       assert.equal(Object.values(scores).reduce((a,b)=>a+b,0),0);
-      rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores,...(redTrial?{first:state.finish[0],pool:opponent(g.index)}:{})});
+      rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores,...(redTrial?{first:state.finish[0],pool:neural?g.pool:opponent(g.index)}:{})});
     } else if(!train) {
       const role=seat===state.heartOwner?(seat===state.diamond?'solo':'heart'):
         seat===state.diamond?'diamond':state.heartOwner===state.diamond?'vsSolo':'ordinary';
@@ -219,6 +237,7 @@ try {
   const stats={set,deals,games,steps,examples:examples.length,seconds:(performance.now()-begin)/1000};
   writeFileSync(prefix+'.stats.json',JSON.stringify(stats),{flag:'wx'});
   writeFileSync(prefix+(train?'.samples':'.rows'),JSON.stringify(train?examples:rows),{flag:'wx',mode:0o600});
+  if(neural&&train) writeFileSync(prefix+'.links',JSON.stringify(links),{flag:'wx',mode:0o600});
   if(league && !train) writeFileSync(prefix+'.latency',JSON.stringify(Object.fromEntries(latency)),{flag:'wx',mode:0o600});
   console.log(stats);
 } finally {
