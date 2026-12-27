@@ -41,6 +41,7 @@ export function neural(o,m,mode,models) {
   const x=[r,vector(moves[base]),vector(alt)];
   if(mode==='collect8') return {i:base,options:[{i:alt.index,x}]};
   const net=models[mode];
+  if(net.requireConflict&&(!flags[0]||flags[2]||moves[base].close||alt.split)) return hold;
   const change=logit(net,x[2],r)-logit(net,x[1],r)>net.margin;
   return {i:change?alt.index:base,changed:change};
 }
