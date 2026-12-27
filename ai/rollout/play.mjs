@@ -1,3 +1,4 @@
+import {decide as budgetChoice} from '../budget/gate.mjs';
 import {weight} from '../response/pass.mjs';
 import {permit} from './network.mjs';
 import {worlds} from '../neural/belief.mjs';
@@ -43,15 +44,26 @@ export function compare(o,m,i,j,n,response) {
 }
 export function rollout(o,m,mode,models) {
   const r=role(o);
-  const early=['rollCollect','rollSmall','rollBig','rollTight'].includes(mode);
+  if(mode==='rollDone')return rollout(o,m,r?'rollPolicy':'rollJoint',models);
+  const budget=['rollFirst','rollValueFast','rollRank','rollClone','rollBlend','rollGate','rollMax'].includes(mode);
+  const early=budget||['rollCollect','rollSmall','rollBig','rollTight'].includes(mode);
   if(early&&o.hand.length<=4)return rollout(o,m,r?'rollPolicy':'rollJoint',models);
   const weighted=early||mode==='rollWeighted';
   if(weighted&&!early)mode=r?'rollPolicy':'rollJoint';
   const base=()=>pick(o,m,r?'D':'G2',models).i;
   if((early?o.hand.length>9:o.hand.length>4||o.counts.reduce((a,b)=>a+b,0)>16)||o.actions.length<2||
     o.actions[0].ids?.length===o.hand.length||o.opening) return {i:base()};
-  const {i,options}=neural(o,m,early?'early':'collect8',models);
+  const {i,options}=neural(o,m,early?'early':'collect8',models,budget);
   if(!options?.length||(early&&r!==2&&!options[0].x[1][0]&&!options[0].x[1][2]&&!options[0].x[1][4])) return {i};
+  if(budget){
+    if(ally(o))return {i};
+    const [,a,b]=options[0].x;
+    const choice=budgetChoice(mode,models,a,b);
+    if(choice!=='search')return {i:choice==='switch'?options[0].i:i,changed:choice==='switch',direct:true};
+    const result=rollout(o,m,r?'rollTight':'rollSmall',models);
+    if(result.trials!==4)throw Error('unexpected search cost');
+    return {...result,spent:true};
+  }
   const {i:j,x:[,a,b]}=options[0];
   const n=early?4:mode==='roll2'?2:6;
   const z=compare(o,m,i,j,n,weighted?models.response:null);

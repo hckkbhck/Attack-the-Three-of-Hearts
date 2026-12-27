@@ -65,3 +65,12 @@ test('only unseen card is public diamond three, leaving an empty shuffle bag',()
   assert.equal(draws.length,4);
   for(const w of draws)assert.deepEqual(w,[{s:1,hand:[diamond]}]);
 });
+
+import {features as gateFeatures} from '../ai/budget/gate.mjs';
+test('gate features omit all risk and terminal simulation inputs',()=>{
+  const a=Array.from({length:42},(_,i)=>i),b=a.map(i=>i+100);
+  const x=gateFeatures(a,b);
+  assert.equal(x.length,43);
+  a.fill(NaN,30);b.fill(NaN,30);
+  assert.deepEqual(gateFeatures(a,b),x);
+});

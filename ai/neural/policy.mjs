@@ -18,7 +18,7 @@ function logit(net,x,r) {
   }
   return y;
 }
-export function neural(o,m,mode,models) {
+export function neural(o,m,mode,models,cheap=false) {
   const r=role(o),base=choose(o,m,r?'D':'G2',models).i;
   const hold={i:base};
   if(o.opening||o.hand.length>(mode==='early'?9:7)||o.actions.length<2||o.actions[0].ids?.length===o.hand.length) return hold;
@@ -33,11 +33,11 @@ export function neural(o,m,mode,models) {
   const alt=other!==base?moves[other]:moves.filter(a=>a.index!==base)
     .sort((a,b)=>priority(b)-priority(a))[0];
   function priority(a) {return 5*a.close+2*a.pair+2*(a.n===0&&flags[2])+a.power/22-2*a.split;}
-  const draws=worlds(o,m);
+  const draws=cheap?null:worlds(o,m);
   const ctx=[...flags,+!!r,+(o.seat===o.diamond),o.hand.length,o.finish.length,
     o.counts[o.diamond],o.counts[order[0]],+friend(order[0]),o.last?.cards.length??0,
     Math.min(...order.map(s=>o.counts[s])),m.h.high[order[0]],m.passes[order[0]]];
-  const vector=a=>[...ctx,...actionVector(a),...risk(o,a,draws)];
+  const vector=a=>[...ctx,...actionVector(a),...(cheap?[]:risk(o,a,draws))];
   const x=[r,vector(moves[base]),vector(alt)];
   if(mode==='collect8'||mode==='early') return {i:base,options:[{i:alt.index,x}]};
   const net=models[mode];

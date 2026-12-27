@@ -46,12 +46,12 @@ for tag in sys.argv[2:]:
         print('|---'*5+'|')
         for key,v in values.items():
             if '/net' not in key and '/roll' not in key:continue
-            for base in ((['red/rollPolicy'] if key.startswith('red/') else ['normal/rollJoint']) if tag.endswith('12') else []) + (['red/D','red/R','red/netSafe'] if key.startswith('red/') else ['normal/G2','normal/netSafe']):
+            for base in ((['red/rollFirst'] if key.startswith('red/') else ['normal/rollFirst']) if tag.endswith('15') else []) + ((['red/rollPolicy'] if key.startswith('red/') else ['normal/rollJoint']) if tag.endswith(('12','15')) else []) + (['red/D','red/R','red/netSafe'] if key.startswith('red/') else ['normal/G2','normal/netSafe']):
                 if base==key or base not in values:continue
                 print('|'+key+' 减 '+base+'|'+'|'.join(ci([x-y for x,y in zip(v[j],values[base][j])]) for j in range(4))+'|')
         print()
 
-    if tag.endswith(('9','12')):
+    if tag.endswith(('9','12','15')):
         print('|策略|配对世界数|模拟动作数|改选次数|每次模拟平均步数|')
         print('|---'*5+'|')
         for key,rows in groups.items():
@@ -59,4 +59,12 @@ for tag in sys.argv[2:]:
             def count(k):return sum(m.get(k,0) for r in rows.values() for m in r['metrics'])
             n=count('trials')
             print(f"|{key}|{n}|{count('plies')}|{count('switches')}|{count('plies')/max(1,2*n):.2f}|")
+        print()
+    if tag.endswith('15'):
+        print('\n|策略|早中盘推演次数|早中盘模拟步数|直接改选|')
+        print('|---'*4+'|')
+        for key,rows in groups.items():
+            metrics=[m for row in rows.values() for i,m in enumerate(row['metrics']) if row['red'][i]==key.startswith('red/')]
+            assert all(m.get('searches',0)<=1 for m in metrics)
+            print('|'+key+'|'+'|'.join(str(sum(m.get(k,0) for m in metrics)) for k in ['searches','earlyPlies','direct'])+'|')
         print()
