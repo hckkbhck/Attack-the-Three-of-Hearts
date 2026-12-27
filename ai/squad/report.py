@@ -53,6 +53,7 @@ for tag in sys.argv[2:]:
         print('|---'*6+'|')
         pairs=[(s,specs[0]) for s in specs[1:] if s not in ('E/E','D/E')]
         if 'one/D' in specs: pairs.append(('E/D','one/D'))
+        if tag=='test6': pairs.append(('G2/D','deep/D'))
         for s,b in pairs:
             print('|'+s+' 减 '+b+'|'+'|'.join(ci([x-y for x,y in zip(groups[s][k],groups[b][k])]) for k in range(5))+'|')
         print()
