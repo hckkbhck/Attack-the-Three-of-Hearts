@@ -8,12 +8,17 @@ def ci(x):
     a=mean(x);b=1.96*stdev(x)/sqrt(len(x))
     return f'{a:+.4f} [{a-b:+.4f}, {a+b:+.4f}]'
 for tag in sys.argv[2:]:
-    meta=json.loads((root/f'{tag}.stats.json').read_text())
-    groups={s:{} for s in meta['specs']}
-    for part in range(4):
-        for row in json.loads((root/f'{tag}-{part}.rows').read_text()):
-            assert sum(row['scores'])==0
-            groups[row['spec']][row['index']]=row
+    meta=dict(deals=0,games=0,wallSeconds=0.)
+    groups={}
+    for sub in tag.split('+'):
+        stats=json.loads((root/f'{sub}.stats.json').read_text())
+        if not groups: groups={s:{} for s in stats['specs']}
+        assert list(groups)==stats['specs']
+        for part in range(4):
+            for row in json.loads((root/f'{sub}-{part}.rows').read_text()):
+                assert sum(row['scores'])==0
+                groups[row['spec']][meta['deals']+row['index']]=row
+        for k in meta: meta[k]+=stats[k]
     print(f"## {tag} · {meta['deals']} 副 · {meta['games']} 局 · {meta['wallSeconds']:.2f} 秒\n")
     for label in ['全部','2v3','1v4']:
         print(f'### {label}\n')
@@ -40,7 +45,18 @@ for tag in sys.argv[2:]:
         print('\n|配对|团队分差|胜率差（百分点）|接手差|接手即脱差|')
         print('|---'*5+'|')
         for key,v in values.items():
-            if '/net' not in key:continue
-            for base in (['red/D','red/R'] if key.startswith('red/') else ['normal/G2']):
+            if '/net' not in key and '/roll' not in key:continue
+            for base in (['red/D','red/R','red/netSafe'] if key.startswith('red/') else ['normal/G2','normal/netSafe']):
+                if base==key or base not in values:continue
                 print('|'+key+' 减 '+base+'|'+'|'.join(ci([x-y for x,y in zip(v[j],values[base][j])]) for j in range(4))+'|')
+        print()
+
+    if tag.endswith('9'):
+        print('|策略|配对世界数|模拟动作数|改选次数|每次模拟平均步数|')
+        print('|---'*5+'|')
+        for key,rows in groups.items():
+            if '/roll' not in key:continue
+            def count(k):return sum(m.get(k,0) for r in rows.values() for m in r['metrics'])
+            n=count('trials')
+            print(f"|{key}|{n}|{count('plies')}|{count('switches')}|{count('plies')/max(1,2*n):.2f}|")
         print()

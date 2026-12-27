@@ -1,0 +1,33 @@
+"""Run after each stage. Output must be a new private zip outside the repository."""
+import json,sys,hashlib,zipfile,tempfile,platform,subprocess
+from pathlib import Path
+import numpy
+root,out,stage=sys.argv[1:]
+root=Path(root);out=Path(out)
+sets={'9':['smoke9','dev9'],'10':['fit9','more9','tune9','extra9'],'11':['alpha9','beta9']}
+sources={'9':['D','E','deep','R','G2','netSafe'],'10':['fit8','fit9','more9'],'11':['frozen developer selection']}
+sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
+files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
+       if f.is_file() and not f.is_symlink() and f.suffix in allowed and f.name!='manifest.json'
+       and (stage!='9' or f.name.startswith(('smoke9','dev9','pre.','C.json','wave2-wide.json','guard2-','G2.json','R.json','netSafe.json')) or f.suffix=='.private')
+       and not any(f.name.startswith(x) for s in sets if int(s)>int(stage) for x in sets[s] if f.suffix!='.private')}
+manifest=dict(stage=stage,source='review/five-rollout',inputs=sources,files=files,
+    python=platform.python_version(),numpy=numpy.__version__,arch=platform.machine(),
+    node=subprocess.check_output(['node','--version'],text=True).strip(),
+    splits={k:json.loads((root/(k+'.stats.json')).read_text()) for s in sets if int(s)<=int(stage) for k in sets[s]})
+with zipfile.ZipFile(out,'x',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+    for f in files:z.write(root/f,'roll-data/'+f)
+    z.writestr('roll-data/manifest.json',json.dumps(manifest,indent=2))
+with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
+    assert z.testzip() is None
+    z.extractall(tmp)
+    d=Path(tmp)/'roll-data'
+    for f,m in files.items():assert sha(d/f)==m['sha256']
+    if int(stage)>=10:
+        for flags in [[],['--large']]:
+            subprocess.run(['node','ai/rollout/verify.mjs',d,*flags],check=True,stdout=subprocess.DEVNULL)
+    tag=sets[stage][-1]
+    spec=manifest['splits'][tag]['specs'][1]
+    subprocess.run(['node','--import','tsx','ai/squad/replay.mjs',d,tag,'17',spec],check=True,stdout=subprocess.DEVNULL)
+    print('restored CRC and SHA256',len(files),sha(out),out.stat().st_size,tag,spec)
