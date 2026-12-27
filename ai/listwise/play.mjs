@@ -1,3 +1,4 @@
+import {relative} from '../relative/play.mjs';
 import {predict} from '../budget/gate.mjs';
 import {rollout} from '../rollout/play.mjs';
 import {role} from '../neural/policy.mjs';
@@ -40,6 +41,11 @@ export function ranked(o,m,mode,models){
   if(!items.length)return base;
   if(mode.startsWith('rollGather'))return {...base,options:items.slice(1).map(a=>({i:a.i,x:[r,items[0].v,a.v]}))};
   if(o.hand.length<=4)return base;
+  if(mode.startsWith('rollDelta')){
+    if(ally(o))return base;
+    const i=relative(items,mode,models);
+    return i===null?base:{...base,i,rankSwitch:true};
+  }
   const relay=mode.startsWith('rollRelay');
   const safe=mode.startsWith('rollSafe')||relay;
   if(mode.startsWith('rollSoloList')&&r!==2)return base;

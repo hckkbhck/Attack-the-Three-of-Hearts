@@ -31,3 +31,15 @@ test('rank groups are legal, distinct and invariant under concealed exchanges',(
   }
   assert.ok(n);
 });
+
+import {relative} from '../ai/relative/play.mjs';
+test('relative policy requires two votes and never breaks a group',()=>{
+  const net=win=>({mean:Array(56).fill(0),sd:Array(56).fill(1),arrays:[Array.from({length:56},()=>[0]),[0],[[0]],[0],[[0,0,0,0,0]],[0,win,0,0,0]]});
+  const items=[{i:1,v:Array(43).fill(0)},{i:0,v:Array(43).fill(0)}];
+  const models={delta821:net(.2),delta907:net(.2)};
+  assert.equal(relative(items,'rollDeltaWin',models),0);
+  assert.equal(relative(items,'rollDeltaTeam',models),null);
+  assert.equal(relative(items,'rollDeltaWin',{...models,delta821:net(0)}),null);
+  items[1].v[32]=1;
+  assert.equal(relative(items,'rollDeltaWin',models),null);
+});
