@@ -34,5 +34,18 @@ export function shape(o,m,mode,models){
   const option=alternative(o,m,base.i,mode==='rollShapeLate');
   if(!option)return base;
   if(['rollShapeFit','rollShapeLate'].includes(mode))return {...base,options:[option]};
-  throw Error('untrained');
+  const [,a,b]=option.x;
+  if(b[32]||a[36]&&!b[36])return base;
+  const prefix=mode==='rollShapeDeep'?'deepControl':'control';
+  const sigmoid=x=>1/(1+Math.exp(-x));
+  const allow=[67,173].every(seed=>{
+    const net=models[prefix+seed];
+    const x=predict(net,a),y=predict(net,b);
+    const diff=j=>sigmoid(y[j])-sigmoid(x[j]);
+    const gain=y[0]-x[0],pref=y[5]-x[5];
+    if(mode==='rollShapePair')return gain>.04&&pref>.04;
+    if(a[4]&&(diff(4)>0||diff(2)>0))return false;
+    return gain>.015&&pref>0&&diff(1)>0&&diff(3)>=0&&diff(4)<.01;
+  });
+  return allow?{...base,i:option.i,rankSwitch:true}:base;
 }
