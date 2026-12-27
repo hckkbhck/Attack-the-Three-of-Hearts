@@ -32,7 +32,7 @@ const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','fit25','late25','cal25'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','fit28','late28','cal28','fit25','late25','cal25'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -53,12 +53,12 @@ if(redTrial) {
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
-for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','fit25','late25','cal25','dev25','seal25'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
+for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
   for(const key of ['value91','value137','policy91','policy137'])
     models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
-if(set.endsWith('25')&&!train)for(const prefix of ['control','deepControl']){
-  if(prefix==='deepControl'&&!specs.some(s=>s.endsWith('/rollControlDeep')))continue;
+if(set.match(/25$|28$/)&&!train)for(const prefix of ['control','deepControl']){
+  if(prefix==='deepControl'&&!specs.some(s=>s.endsWith('Deep')))continue;
   for(const seed of [67,173]){
     const k=prefix+seed;
     models[k]=JSON.parse(readFileSync(file(k+'.json')));
@@ -131,7 +131,7 @@ const links=[],rows=[],examples=[];
 const latency=new Map(specs.map(spec=>[spec,[]]));
 let games=0,steps=0,deals=0,simulated=0;
 const begin=performance.now();
-const limit=set.endsWith('25')?1:league||['scale','extend'].includes(set)?3:2;
+const limit=set.match(/25$|28$/)?1:league||['scale','extend'].includes(set)?3:2;
 function legacyLineup(index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
@@ -143,15 +143,15 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','fit25','late25','cal25','dev25','seal25'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
   if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
-  if(train&&set.endsWith('25')){
+  if(train&&set.match(/25$|28$/)){
     const focal=squadFields.seat;
-    if(set==='late25')squadFields.styles.forEach((style,j)=>{
+    if(set==='late25'||set==='late28')squadFields.styles.forEach((style,j)=>{
       if(j!==focal&&squadFields.red[j]===squadFields.red[focal])
         squadFields.styles[j]=squadFields.red[j]?['D','R'][index%2]:['G2','E','deep'][index%3];
     });
-    squadFields.styles[focal]=set==='late25'?'rollControlLate':'rollControlFit';
+    squadFields.styles[focal]=set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
   }
   if(train&&set.endsWith('19'))squadFields.styles[squadFields.seat]=set==='more19'?'rollGatherLate':'rollGather';
   if(set==='fit12'||set==='fit15')squadFields.styles[squadFields.seat]='rollCollect';
@@ -168,7 +168,8 @@ function apply(g,o,move) {
     const metric=g.metrics[seat];
     assert.ok(!metric.rankSwitch);
     metric.rankSwitch=1;
-    g.styles[seat]='rollDone';
+    if(set.endsWith('28'))g.styles=g.styles.map(s=>s.startsWith('rollLead')?(g.red[seat]?'rollPolicy':'rollJoint'):s);
+    else g.styles[seat]='rollDone';
   }
   if(move.spent||move.direct){
     const metrics=g.metrics[seat];
@@ -270,8 +271,13 @@ async function play(batch) {
           const next=a.log.slice(g.fork+1).find(step=>step[1]!==round);
           return next?Number(next[0]===seat):-1;
         };
-        const extra=set.endsWith('25')?[bt,t,leads(g.parent),leads(g)]:set.endsWith('19')?[bt,t]:[];
-        examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc,...extra]);
+        if(set.endsWith('28')){
+          const exits=a=>a.state.finish.filter(j=>j!==seat && a.red[j]===side).length;
+          examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc,bt,t,leads(g.parent),leads(g),exits(g)-exits(g.parent)]);
+        } else {
+          const extra=set.endsWith('25')?[bt,t,leads(g.parent),leads(g)]:set.endsWith('19')?[bt,t]:[];
+          examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc,...extra]);
+        }
         links.push([g.index,seat,g.pool]);
       } else if(redTrial) {
         const rewards=a=>[estimateScores(a.state).reduce((v,x,j)=>v+(a.red[j]?x:0),0),

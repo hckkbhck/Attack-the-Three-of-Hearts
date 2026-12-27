@@ -33,7 +33,7 @@ for tag in sys.argv[2:]:
             assert len(samples)==len(links)
             for j,((x,*reward),(i,seat,pool)) in enumerate(zip(samples,links)):
                 r,a,b=x
-                flags=[name for name,k in zip(['playToPass' if tag.endswith('25') else 'follow' if tag.endswith('19') else 'conflict','hidden','relay','solo','threat','end'],a[:6]) if k]
+                flags=[name for name,k in zip(['differentSize' if tag.endswith('28') else 'playToPass' if tag.endswith('25') else 'follow' if tag.endswith('19') else 'conflict','hidden','relay','solo','threat','end'],a[:6]) if k]
                 key=sha(json.dumps(x).encode())
                 actions.add(key)
                 counts.update(flags+[f'role{r}',f'seat{seat}',f'pool{pool}'])

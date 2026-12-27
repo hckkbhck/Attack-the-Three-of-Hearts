@@ -11,14 +11,14 @@ const [dir,...tags]=process.argv.slice(2);
 for(const tag of tags) {
   const summary=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
   const focal=[];
-  if(['learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','fit25','late25','cal25'].includes(summary.set)) {
+  if(['learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','fit28','late28','cal28','fit25','late25','cal25'].includes(summary.set)) {
     const {start}=await import('./deal.mjs');
     const {focal:pick}=await import('../red/protocol.mjs');
     const {table}=await import('../neural/protocol.mjs');
     const {roster}=await import('../squad/protocol.mjs');
     const input=createReadStream(dir+'/'+summary.set+'.private');
     for await(const line of createInterface({input})) {
-      focal.push(/(?:[89]|12|15|19|25)$/.test(summary.set)?table(start(JSON.parse(line)),focal.length,'explore',true,summary.set==='fit12'||summary.set==='fit15'||summary.set.endsWith('19')||summary.set.endsWith('25')).seat:summary.set.startsWith('red')?pick(start(JSON.parse(line)),focal.length):roster(start(JSON.parse(line)),focal.length,'one/D').seat);
+      focal.push(/(?:[89]|12|15|19|25|28)$/.test(summary.set)?table(start(JSON.parse(line)),focal.length,'explore',true,summary.set==='fit12'||summary.set==='fit15'||summary.set.endsWith('19')||summary.set.match(/25$|28$/)).seat:summary.set.startsWith('red')?pick(start(JSON.parse(line)),focal.length):roster(start(JSON.parse(line)),focal.length,'one/D').seat);
     }
     assert.equal(focal.length,summary.deals);
   }
