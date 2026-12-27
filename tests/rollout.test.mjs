@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {start} from '../ai/value/deal.mjs';
+import {memory,record} from '../ai/value/score.mjs';
+import {observe,choose} from '../ai/policy.mjs';
+import {hong3} from '../engine/hong3.ts';
+import {worlds} from '../ai/neural/belief.mjs';
+import {hypothetical,compare,finish} from '../ai/rollout/play.mjs';
+import {wire} from '../ai/value/wire.mjs';
+
+test('same public packet under a change to hidden assignments gives identical complete rollouts',()=>{
+  let s=start([2,Array.from({length:54},(_,i)=>i*17%54)]);
+  const m=memory();
+  let checked=0;
+  while(!s.winner) {
+    const o=observe(s),a=o.actions[choose(o,'rule')];
+    if(!o.opening&&o.actions.length>1&&o.hand.length<=5&&checked<4) {
+      const other=structuredClone(s);
+      const positions=other.hands.flatMap((hand,seat)=>seat===s.turn?[]:hand.map((c,i)=>c.rank===3?null:[seat,i]).filter(Boolean));
+      const first=positions[0],second=positions.find(p=>p[0]!==first[0]);
+      if(second) {
+        const [i,x]=first,[j,y]=second;
+        [other.hands[i][x],other.hands[j][y]]=[other.hands[j][y],other.hands[i][x]];
+        const twin=observe(other);
+        assert.deepEqual(o,twin);
+        const before=JSON.stringify(o);
+        const z=compare(o,m,0,1,6);
+        assert.ok(z.every(Number.isFinite)&&z[7]>=2);
+        assert.deepEqual(z,compare(twin,m,0,1,6));
+        assert.equal(JSON.stringify(o),before);
+        for(const w of worlds(o,m,2)) {
+          const sim=hypothetical(o,w);
+          assert.deepEqual(observe(sim),o);
+          assert.ok(finish(sim,o.seat,o.actions[0],'coop')[4]>0);
+        }
+        for(const k of ['hands','heartOwner','winner','seed','future','scores']) assert.throws(()=>wire({...o,[k]:0},m,'roll6'));
+        checked++;
+      }
+    }
+    record(m,o,a.ids??[]);
+    s=hong3.apply(s,s.turn,a);
+  }
+  assert.ok(checked);
+});

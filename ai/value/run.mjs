@@ -32,7 +32,7 @@ const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -108,6 +108,7 @@ function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
   const squadFields=neural?table(initial,index,spec,train):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
   if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
+  if(train&&set.endsWith('9')) squadFields.styles[squadFields.seat]='collect9';
   return {state:initial,index,seat,pool,spec,styles,...squadFields,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
@@ -116,6 +117,12 @@ function apply(g,o,move) {
   const {action,fallback}=resolve(o,move.i);
   assert.ok(!fallback,'illegal move');
   const ids=action.ids??[],m=g.stats;
+  if(move.trials) {
+    const x=g.metrics[seat];
+    x.trials=(x.trials||0)+move.trials;
+    x.plies=(x.plies||0)+move.plies;
+    x.switches=(x.switches||0)+Number(!!move.changed);
+  }
   if(g.metrics) track(g,o,ids,move.us);
   if(g.pending && g.pending.round!==round) {
     if(seat===g.pending.seat) {
