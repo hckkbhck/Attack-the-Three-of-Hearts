@@ -25,6 +25,18 @@ for tag in sys.argv[2:]:
             if 'rollShape' in s:assert len(old[k][2])==len(new[k][2])
             else:assert k==0 or old[k-1][1]!=old[k][1]
             team={j for j,r in enumerate(row['red']) if r==red and j!=seat}
+            # Referee-only strata, computed after both trajectories are complete.
+            if 'rollShape' in s:
+                left=[10 if (j-dealers[i])%5==4 else 11 for j in range(5)]
+                for j,_,cards in old[:k]:left[j]-=len(cards)
+                threat=any(0<n<=2 and row['red'][j]!=red for j,n in enumerate(left))
+                def points(spec):
+                    return sum(v for j,v in enumerate(rows[i,spec]['scores']) if row['red'][j]==red)
+                x,y=points(base),points(s)
+                for group in ['opponentShort' if threat else 'other','late' if left[seat]<=4 else 'middle',
+                              'soloTable' if sum(row['red'])==1 else 'duoTable','pool'+str(row['pool'])]:
+                    tally[s+' '+group].update(n=1,points=y-x,wins=int(y>0)-int(x>0),
+                        losses=int(y<0)-int(x<0),severe=int(y<=-4)-int(x<=-4))
             def events(log):
                 left=[10 if (j-dealers[i])%5==4 else 11 for j in range(5)]
                 for j,_,cards in log:left[j]-=len(cards)

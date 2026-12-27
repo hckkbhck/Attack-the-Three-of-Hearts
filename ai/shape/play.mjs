@@ -36,7 +36,8 @@ export function shape(o,m,mode,models){
   if(['rollShapeFit','rollShapeLate'].includes(mode))return {...base,options:[option]};
   const [,a,b]=option.x;
   if(b[32]||a[36]&&!b[36])return base;
-  const prefix=mode==='rollShapeDeep'?'deepControl':'control';
+  if(mode==='rollShapeStopDeep'&&(!a[0]||!a[4]||!a[6]))return base;
+  const prefix=mode.endsWith('Deep')?'deepControl':'control';
   const sigmoid=x=>1/(1+Math.exp(-x));
   const allow=[67,173].every(seed=>{
     const net=models[prefix+seed];
