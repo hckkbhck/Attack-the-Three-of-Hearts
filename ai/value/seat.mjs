@@ -1,3 +1,4 @@
+import {keep} from "../pairs/play.mjs";
 import {shape} from "../shape/play.mjs";
 import {lead} from "../lead/play.mjs";
 import {control} from '../control/play.mjs';
@@ -21,7 +22,7 @@ for await(const line of createInterface({input:process.stdin})) {
   const moves=batch.map(({o,m,mode})=>{
     if(o.seat!==seat||o.hand.length!==o.counts[seat]) throw Error('seat mismatch');
     const t=performance.now();
-    const move=mode.startsWith("rollShape")?shape(o,m,mode,models):mode.startsWith("rollLead")?lead(o,m,mode,models):mode.startsWith("rollControl")?control(o,m,mode,models):/^roll(Delta|Gather|List|Pair|Multi|Safe|Relay|SoloList)/.test(mode)?ranked(o,m,mode,models):mode.startsWith("roll")||mode==="collect9"?rollout(o,m,mode,models):mode==='collect8'||mode.startsWith('net')?neural(o,m,mode,models):['redExplore','R','R2'].includes(mode)?redPlay(o,m,mode,models):models.E?choose(o,m,mode,models):models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
+    const move=mode.startsWith("rollKeep")?keep(o,m,mode,models):mode.startsWith("rollShape")?shape(o,m,mode,models):mode.startsWith("rollLead")?lead(o,m,mode,models):mode.startsWith("rollControl")?control(o,m,mode,models):/^roll(Delta|Gather|List|Pair|Multi|Safe|Relay|SoloList)/.test(mode)?ranked(o,m,mode,models):mode.startsWith("roll")||mode==="collect9"?rollout(o,m,mode,models):mode==='collect8'||mode.startsWith('net')?neural(o,m,mode,models):['redExplore','R','R2'].includes(mode)?redPlay(o,m,mode,models):models.E?choose(o,m,mode,models):models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
     move.us=(performance.now()-t)*1000;
     return move;
   });
