@@ -39,11 +39,16 @@ export function ranked(o,m,mode,models){
   const items=group(o,m,base.i,mode==='rollGatherLate');
   if(!items.length)return base;
   if(mode.startsWith('rollGather'))return {...base,options:items.slice(1).map(a=>({i:a.i,x:[r,items[0].v,a.v]}))};
-  if(ally(o)||o.hand.length<=4)return base;
+  if(o.hand.length<=4)return base;
+  const relay=mode.startsWith('rollRelay');
+  const safe=mode.startsWith('rollSafe')||relay;
+  if(mode.startsWith('rollSoloList')&&r!==2)return base;
+  if(ally(o)&&(!relay||!o.actions[base.i].ids?.length))return base;
   const wide=mode.endsWith('Wide');
   const sigmoid=x=>1/(1+Math.exp(-x));
   const score=([list,pair,value,save,win])=>{
-    if(mode.startsWith('rollList'))return list;
+    if(safe)return .5*(list+pair);
+    if(mode.startsWith('rollList')||mode.startsWith('rollSoloList'))return list;
     if(mode.startsWith('rollPair'))return pair;
     return value+.8*sigmoid(save)+1.4*sigmoid(win);
   };
@@ -51,6 +56,15 @@ export function ranked(o,m,mode,models){
   const gains=items.map((a,j)=>Math.min(...predictions.map(v=>score(v[j])-score(v[0]))));
   const k=gains.indexOf(Math.max(...gains));
   if(!k||gains[k]<(mode.startsWith('rollPair')?.20:.12))return base;
+  if(safe){
+    // Never split a group. Protect both non-loss and win estimates.
+    if(items[k].v[32]||predictions.some(v=>v[k][3]<v[0][3]-.03||v[k][4]<v[0][4]-.03))return base;
+    if(ally(o)&&o.actions[items[k].i].ids?.length)return base;
+    if(relay&&!ally(o)){
+      const next=[1,2,3,4].map(i=>(o.seat+i)%5).find(s=>o.counts[s]);
+      if(!items[0].v[15]||o.counts[next]>3)return base;
+    }
+  }
   return {...base,i:items[k].i,rankSwitch:true};
 
 }
