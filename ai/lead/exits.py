@@ -12,7 +12,7 @@ for tag in sys.argv[2:]:
         with gzip.open(root.with_suffix('.gz'),'rt') as f:
             paths={(i,s):log for i,s,log in map(json.loads,f)}
         for (i,s),row in rows.items():
-            if 'rollLead' not in s:continue
+            if 'rollLead' not in s and 'rollShape' not in s:continue
             red=s.startswith('red/')
             base='red/rollPolicy' if red else 'normal/rollJoint'
             old,new=paths[i,base],paths[i,s]
@@ -22,7 +22,8 @@ for tag in sys.argv[2:]:
             k=next(j for j,(a,b) in enumerate(zip(old,new)) if a!=b)
             seat=switches[0]
             assert old[k][0]==new[k][0]==seat and old[k][2] and new[k][2]
-            assert k==0 or old[k-1][1]!=old[k][1]
+            if 'rollShape' in s:assert len(old[k][2])==len(new[k][2])
+            else:assert k==0 or old[k-1][1]!=old[k][1]
             team={j for j,r in enumerate(row['red']) if r==red and j!=seat}
             def events(log):
                 left=[10 if (j-dealers[i])%5==4 else 11 for j in range(5)]

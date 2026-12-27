@@ -16,7 +16,7 @@ for tag in sys.argv[2:]:
         with gzip.open(root.with_suffix('.gz'),'rt') as f:
             for line in f:
                 i,s,path=json.loads(line)
-                if 'rollControl' not in s and 'rollLead' not in s:continue
+                if 'rollControl' not in s and 'rollLead' not in s and 'rollShape' not in s:continue
                 if 'rollLead' in s:assert sum(m.get('rankSwitch',0) for m in rows[i,s]['metrics'])<=1
                 red=s.startswith('red/')
                 ref='red/rollPolicy' if red else 'normal/rollJoint'
@@ -34,6 +34,7 @@ for tag in sys.argv[2:]:
                 old,new=score(ref),score(s)
                 name='出改过' if a[2] else '过改出'
                 if 'rollLead' in s:name=f'{len(a[2])}→{len(b[2])}'
+                if 'rollShape' in s:name=('领' if k==0 or before[k-1][1]!=a[1] else '跟')+str(len(a[2]))
                 metrics[s,name].update(n=1,old=int(lead(before)==1),new=int(lead(path)==1),
                     end0=int(lead(before)<0),end1=int(lead(path)<0),wins=int(new>0)-int(old>0),
                     score=new-old,drop=int(old>0 and new==0),loss=int(old==0 and new<0),
