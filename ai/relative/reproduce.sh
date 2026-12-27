@@ -15,3 +15,10 @@ node --import tsx ai/response/audit.mjs "$d" dev22 seal22 >"$d/replay.audit"
 python3 ai/listwise/audit.py "$d" dev22 seal22 >"$d/groups.audit"
 python3 ai/neural/report.py "$d" dev22 seal22 >"$d/results.md"
 python3 ai/listwise/outcomes.py "$d" dev22 seal22 >"$d/outcomes.md"
+if [[ -f "$d/rep22.private" ]]; then
+  node ai/value/launch.mjs "$d" rep22 rep22 red/rollPolicy red/rollDeltaLoose >"$d/rep22.log"
+  node --import tsx ai/value/check.mjs "$d" rep22 >"$d/rep22.audit"
+  node --import tsx ai/response/audit.mjs "$d" rep22 >"$d/rep22-replay.audit"
+  python3 ai/listwise/audit.py "$d" rep22 >"$d/rep22-groups.audit"
+  python3 ai/neural/report.py "$d" rep22 >"$d/rep22.md"
+fi

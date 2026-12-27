@@ -11,5 +11,5 @@ for path in [*sorted(Path(sys.argv[1]).glob('*19.private')),*sorted(Path(sys.arg
         assert key not in seen
         seen.add(key);n+=1
     print(path.stem,n,hashlib.sha256(path.read_bytes()).hexdigest())
-assert len(seen)==13240
+assert len(seen)==13240+(8000 if (Path(sys.argv[2])/'rep22.private').exists() else 0)
 print('disjoint sorted seat partitions',len(seen))
