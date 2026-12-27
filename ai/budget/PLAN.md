@@ -6,3 +6,5 @@ fit15 新训练 4800 副，另复用 fit12 训练样本。dev15 初筛 480 副�
 
 复筛后锁定普通 rollGate（两组开发均分为正，推演较少），红 rollRank（两组开发胜数增加，接手即脱更多）。rollFirst 为相同早中盘预算上限的固定对照，红 rollGate 补充计算量对照。其他席位均依冻结阵容轮转。以下为权重清单的 SHA-256 聚合摘要。
 ad624d83dcfb544e3bedc7d6d3a5ec8199ac7bcefbb2402e086b377865e96a2d  -
+
+第十八阶段独立复证。seal15 的红 rollGate 只作探索。冻结同一模型和门槛，另洗 3200 副 confirm15，只以红 rollGate 相对 rollPolicy 为主比较，红 D 和 rollFirst 为参考，沿用首段升级条件。两批不合并决定升级。

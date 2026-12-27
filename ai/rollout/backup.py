@@ -10,8 +10,8 @@ if int(stage)>=12:
     sets={'12':['source12','cal12','probe12'],'13':['fit12','dev12'],'14':['seal12']}
     sources={'12':['d1769be','public actions'],'13':['fit9','fit12'],'14':['frozen development selection']}
 if int(stage)>=15:
-    sets={'15':['fit15','dev15'],'16':['trial15'],'17':['seal15']}
-    sources={'15':['d05d6dc','fit12','fit15'],'16':['training-only model selection'],'17':['frozen developer selection']}
+    sets={'15':['fit15','dev15'],'16':['trial15'],'17':['seal15'],'18':['confirm15']}
+    sources={'15':['d05d6dc','fit12','fit15'],'16':['training-only model selection'],'17':['frozen developer selection'],'18':['frozen red gate replication']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
