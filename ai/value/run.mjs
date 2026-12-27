@@ -20,15 +20,17 @@ import assert from 'node:assert/strict';
 const [dir,set,tag,...specs]=process.argv.slice(2);
 import {guardSizes} from '../guard/protocol.mjs';
 import {sizes as squadSizes,roster,track} from '../squad/protocol.mjs';
-const squad=Object.hasOwn(squadSizes,set);
+import {sizes as redSizes,redTable,opponent} from '../red/protocol.mjs';
+const redTrial=Object.hasOwn(redSizes,set);
+const squad=redTrial||Object.hasOwn(squadSizes,set);
 const guard=squad||Object.hasOwn(guardSizes,set);
 const league=guard||Object.hasOwn(leagueSizes,set);
-const sizes=squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
-const continuation=squad?'E':guard?'D':league?'C':'B';
+const sizes=redTrial?redSizes:squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
+const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -42,6 +44,12 @@ if(league) {
     models.D={...JSON.parse(d),margin:.16};
   }
   if(set==='wave2') models.previous=JSON.parse(readFileSync(file('previous.json')));
+}
+if(redTrial) {
+  const g=readFileSync(file('G2.json'));
+  assert.equal(createHash('sha256').update(g).digest('hex'),'de55fcb8fb2c60ab275eb9ca6171459d08f281a44ad1604b24b7e2eaa9b9b18f');
+  models.G2=JSON.parse(g);
+  for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
 if(squad) {
   for(const key of ['F','G','F2','G2']) if(specs.some(s=>s.split('/').includes(key))) {
@@ -87,8 +95,8 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  const squadFields=squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
-  if(squad&&train) squadFields.styles[squadFields.seat]='explore';
+  const squadFields=redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
   return {state:initial,index,seat,pool,spec,styles,...squadFields,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
@@ -167,7 +175,12 @@ async function play(batch) {
     const score=estimateScores(state)[seat];
     if(train && g.parent) {
       const base=estimateScores(g.parent.state)[seat],prior=g.parent.stats;
-      if(squad) {
+      if(redTrial) {
+        const rewards=a=>[estimateScores(a.state).reduce((v,x,j)=>v+(a.red[j]?x:0),0),
+          +a.red[a.state.finish[0]],a.metrics.reduce((n,m,j)=>n+(a.red[j]?m.closed:0),0)];
+        const [t,f,c]=rewards(g),[bt,bf,bc]=rewards(g.parent);
+        examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc]);
+      } else if(squad) {
         const sum=(a,k)=>a.metrics.reduce((n,m,i)=>n+(a.red[i]?0:m[k]),0);
         const delta=k=>sum(g,k)-sum(g.parent,k);
         examples.push([g.x,score-base,Number(score>0)-Number(base>0),delta('held'),delta('closed')]);
@@ -176,7 +189,7 @@ async function play(batch) {
     } else if(g.metrics&&!train) {
       const scores=estimateScores(state);
       assert.equal(Object.values(scores).reduce((a,b)=>a+b,0),0);
-      rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores});
+      rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores,...(redTrial?{first:state.finish[0],pool:opponent(g.index)}:{})});
     } else if(!train) {
       const role=seat===state.heartOwner?(seat===state.diamond?'solo':'heart'):
         seat===state.diamond?'diamond':state.heartOwner===state.diamond?'vsSolo':'ordinary';

@@ -11,12 +11,13 @@ const [dir,...tags]=process.argv.slice(2);
 for(const tag of tags) {
   const summary=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
   const focal=[];
-  if(['learn6','scale6'].includes(summary.set)) {
+  if(['learn6','scale6','redPilot','redMore'].includes(summary.set)) {
     const {start}=await import('./deal.mjs');
+    const {focal:pick}=await import('../red/protocol.mjs');
     const {roster}=await import('../squad/protocol.mjs');
     const input=createReadStream(dir+'/'+summary.set+'.private');
     for await(const line of createInterface({input})) {
-      focal.push(roster(start(JSON.parse(line)),focal.length,'one/D').seat);
+      focal.push(summary.set.startsWith('red')?pick(start(JSON.parse(line)),focal.length):roster(start(JSON.parse(line)),focal.length,'one/D').seat);
     }
     assert.equal(focal.length,summary.deals);
   }
