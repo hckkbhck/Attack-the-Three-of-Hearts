@@ -24,7 +24,7 @@ const squad=Object.hasOwn(squadSizes,set);
 const guard=squad||Object.hasOwn(guardSizes,set);
 const league=guard||Object.hasOwn(leagueSizes,set);
 const sizes=squad?squadSizes:guard?guardSizes:league?leagueSizes:previousSizes;
-const continuation=guard?'D':league?'C':'B';
+const continuation=squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
@@ -44,6 +44,9 @@ if(league) {
   if(set==='wave2') models.previous=JSON.parse(readFileSync(file('previous.json')));
 }
 if(squad) {
+  for(const key of ['F','G','F2','G2']) if(specs.some(s=>s.split('/').includes(key))) {
+    models[key]=JSON.parse(readFileSync(file(key+'.json')));
+  }
   for(const [key,name,hash] of [
     ['E','team','27f0ba97ed38d2cff5831d7c57a1d8e4d7d00eea4e66bd143fbb4e1b49bdc6d0'],
     ['deep','deep','70f1022001c65fb1c94fd04c90c1096dd4a2924ccf10c30b89c16b0dee30c3af']]) {
@@ -84,7 +87,9 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  return {state:initial,index,seat,pool,spec,styles,...(squad&&!train?roster(initial,index,spec):{}),m:memory(),log:[],pending:null,branches:0,
+  const squadFields=squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  if(squad&&train) squadFields.styles[squadFields.seat]='explore';
+  return {state:initial,index,seat,pool,spec,styles,...squadFields,m:memory(),log:[],pending:null,branches:0,
     stats:{moves:0,illegal:0,chances:0,yields:0,retained:0,closed:0,finish:0,missed:0,us:0,changed:0}};
 }
 function apply(g,o,move) {
@@ -143,7 +148,7 @@ async function play(batch) {
           // Only fork at the current decision, never select from the future.
           const option=move.options[(league?(Math.floor(g.index/25)+g.branches):(g.index+g.branches))%move.options.length];
           const alt={...g,parent:g,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
-            log:g.log.slice(),styles:g.styles.slice()};
+            log:g.log.slice(),styles:g.styles.slice(),metrics:structuredClone(g.metrics)};
           alt.styles[g.seat]=continuation;
           g.branches++;
           if(g.branches===limit) g.styles[g.seat]=continuation;
@@ -162,9 +167,13 @@ async function play(batch) {
     const score=estimateScores(state)[seat];
     if(train && g.parent) {
       const base=estimateScores(g.parent.state)[seat],prior=g.parent.stats;
-      examples.push([g.x,score-base,Number(score>0)-Number(base>0),
+      if(squad) {
+        const sum=(a,k)=>a.metrics.reduce((n,m,i)=>n+(a.red[i]?0:m[k]),0);
+        const delta=k=>sum(g,k)-sum(g.parent,k);
+        examples.push([g.x,score-base,Number(score>0)-Number(base>0),delta('held'),delta('closed')]);
+      } else examples.push([g.x,score-base,Number(score>0)-Number(base>0),
         stats.retained-prior.retained,stats.closed-prior.closed]);
-    } else if(g.metrics) {
+    } else if(g.metrics&&!train) {
       const scores=estimateScores(state);
       assert.equal(Object.values(scores).reduce((a,b)=>a+b,0),0);
       rows.push({index:g.index,spec:g.spec,red:g.red,metrics:g.metrics,scores});

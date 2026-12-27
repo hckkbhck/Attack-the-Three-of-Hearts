@@ -1,4 +1,5 @@
 import {createInterface} from 'node:readline';
+import {choose} from '../squad/gate.mjs';
 import {guard} from '../guard/strategy.mjs';
 import {play} from '../league/strategy.mjs';
 import {act} from './score.mjs';
@@ -13,7 +14,7 @@ for await(const line of createInterface({input:process.stdin})) {
   const moves=batch.map(({o,m,mode})=>{
     if(o.seat!==seat||o.hand.length!==o.counts[seat]) throw Error('seat mismatch');
     const t=performance.now();
-    const move=models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
+    const move=models.E?choose(o,m,mode,models):models.D?guard(o,m,mode,models):models.C?play(o,m,mode,models):act(o,m,mode,models[mode]);
     move.us=(performance.now()-t)*1000;
     return move;
   });

@@ -10,6 +10,16 @@ const deck=createDeck();
 const [dir,...tags]=process.argv.slice(2);
 for(const tag of tags) {
   const summary=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
+  const focal=[];
+  if(['learn6','scale6'].includes(summary.set)) {
+    const {start}=await import('./deal.mjs');
+    const {roster}=await import('../squad/protocol.mjs');
+    const input=createReadStream(dir+'/'+summary.set+'.private');
+    for await(const line of createInterface({input})) {
+      focal.push(roster(start(JSON.parse(line)),focal.length,'one/D').seat);
+    }
+    assert.equal(focal.length,summary.deals);
+  }
   const baselines=new Map();
   let games=0,steps=0,pairs=0;
   const indexes=new Map();
@@ -56,7 +66,7 @@ for(const tag of tags) {
       for(const [index,log] of branches) {
         const base=baselines.get(index);
         const j=log.findIndex((step,i)=>JSON.stringify(step)!==JSON.stringify(base[i]));
-        assert.ok(j>=0 && base[j] && base[j][0]===index%5 && log[j][0]===index%5);
+        assert.ok(j>=0 && base[j] && base[j][0]===(focal[index]??index%5) && log[j][0]===base[j][0]);
         assert.equal(base[j][1],log[j][1]);
         pairs++;
       }
