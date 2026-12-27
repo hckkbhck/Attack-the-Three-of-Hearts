@@ -16,8 +16,8 @@ if int(stage)>=19:
     sets={'19':['fit19','dev19'],'20':['more19','trial19'],'21':['seal19']}
     sources={'19':['809041e','fit19'],'20':['fit19','more19'],'21':['frozen team settings']}
 if int(stage)>=22:
-    sets={'22':['dev22'],'23':['seal22']}
-    sources={'22':['fit19','more19','relative outcomes'],'23':['frozen relative policies']}
+    sets={'22':['dev22'],'23':['seal22'],'24':['rep22']}
+    sources={'22':['fit19','more19','relative outcomes'],'23':['frozen relative policies'],'24':['locked red relative policy']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())

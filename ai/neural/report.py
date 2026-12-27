@@ -30,7 +30,7 @@ for tag in sys.argv[2:]:
             red=key.startswith('red/')
             a=[]
             for i,r in sorted(rows.items()):
-                b=groups['red/D'][i]
+                b=groups.get('red/D',groups.get('red/rollPolicy'))[i]
                 assert (r['red'],r['pool'])==(b['red'],b['pool'])
                 if label not in ('全部','1v4' if sum(r['red'])==1 else '2v3'):continue
                 seats=[j for j in range(5) if r['red'][j]==red]

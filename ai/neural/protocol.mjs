@@ -1,5 +1,5 @@
 import {roster} from '../squad/protocol.mjs';
-export const sizes={dev22:600,seal22:1600,fit19:3200,dev19:400,more19:4800,trial19:640,seal19:2000,confirm15:3200,fit15:4800,dev15:480,trial15:640,seal15:1800,source12:1600,cal12:640,probe12:400,fit12:2400,dev12:640,seal12:1600,smoke9:32,dev9:320,fit9:2400,tune9:640,more9:4800,extra9:800,alpha9:1200,beta9:1200,fit8:3600,dev8:1200,more8:7200,tune8:1200,test8:3600};
+export const sizes={rep22:8000,dev22:600,seal22:1600,fit19:3200,dev19:400,more19:4800,trial19:640,seal19:2000,confirm15:3200,fit15:4800,dev15:480,trial15:640,seal15:1800,source12:1600,cal12:640,probe12:400,fit12:2400,dev12:640,seal12:1600,smoke9:32,dev9:320,fit9:2400,tune9:640,more9:4800,extra9:800,alpha9:1200,beta9:1200,fit8:3600,dev8:1200,more8:7200,tune8:1200,test8:3600};
 export function table(s,i,spec,train,early=false) {
   const pool=Math.floor(i/4)%4;
   let normal=['G2','E','deep','D'][pool],red=['D','R','D','R'][pool];
