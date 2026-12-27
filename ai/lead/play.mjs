@@ -25,5 +25,18 @@ export function lead(o,m,mode,models){
   const option=alternative(o,m,base.i,mode==='rollLeadLate');
   if(!option)return base;
   if(['rollLeadFit','rollLeadLate'].includes(mode))return {...base,options:[option]};
-  throw Error('untrained');
+  const [r,a,b]=option.x;
+  if(b[34]||b[32]&&!b[36])return base;
+  const prefix=mode==='rollLeadDeep'?'deepControl':'control';
+  const allow=[67,173].every(seed=>{
+    const net=models[prefix+seed],t=predict(net,a.concat(b.slice(30)));
+    const v=t[9]+1.4*t[10]+.3*t[11]+.25*t[12]+.15*t[13];
+    if(mode==='rollLeadValue')return v>.035;
+    const z=t.slice(0,9),mx=Math.max(...z),e=z.map(x=>Math.exp((x-mx)/net.temperature));
+    const p=e.map(x=>x/e.reduce((s,y)=>s+y,0));
+    const win=p[2]+p[5]-p[6]-p[7],safe=p[1]+p[2]-p[3]-p[6];
+    if(mode==='rollLeadRelay')return r!==2&&t[12]+t[11]>.045&&v>0&&win>=-.005;
+    return win>0&&safe>=-.01&&v>.04&&(!a[2]||t[11]+t[12]>=0);
+  });
+  return allow?{...base,i:option.i,rankSwitch:true}:base;
 }

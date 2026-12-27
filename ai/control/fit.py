@@ -5,13 +5,15 @@ import json,sys,time
 from pathlib import Path
 import numpy as np
 d=Path(sys.argv[1])
+lead='--lead' in sys.argv
 def data(tags):
+    if lead:tags=[t.replace('25','28') for t in tags]
     rows=sorted(row for t in tags for p in range(4) for row in json.loads((d/f'{t}-{p}.samples').read_text()))
     a=[];y=[]
-    for (r,b,c),diff,win,first,close,old,new,prev,nxt in rows:
-        assert new-old==diff and (new>0)-(old>0)==win and bool(b[30])!=bool(c[30])
+    for (r,b,c),diff,win,first,close,old,new,prev,nxt,*extra in rows:
+        assert new-old==diff and (new>0)-(old>0)==win and (b[30] and c[30] if lead else bool(b[30])!=bool(c[30]))
         a.append(b+c[30:])
-        y.append([3*(1+int(np.sign(old)))+1+int(np.sign(new)),diff/4,win,close,prev,nxt])
+        y.append([3*(1+int(np.sign(old)))+1+int(np.sign(new)),diff/4,win,close,*([extra[0],first] if lead else [prev,nxt])])
     x=np.array(a);y=np.array(y)
     assert x.shape==(len(y),56) and np.isfinite(x).all()
     print(tags,len(y),'transitions',np.bincount(y[:,0].astype(int),minlength=9))
@@ -24,7 +26,7 @@ def soft(t):
     return v/v.sum(1,keepdims=True)
 def train(seed,big):
     begin=time.monotonic()
-    h,k=(512,384) if big else (96,64)
+    h,k=((640,448) if big else (128,96)) if lead else ((512,384) if big else (96,64))
     rng=np.random.default_rng(seed)
     params=[rng.normal(size=(56,h))*.08,np.zeros(h),rng.normal(size=(h,k))/np.sqrt(h),np.zeros(k),rng.normal(size=(k,14))*.035,np.zeros(14)]
     w,b,v,c,u,e=params
@@ -43,6 +45,10 @@ def train(seed,big):
             g[:,9:12]=np.clip(t[:,9:12]-y[i,1:4],-1,1)
             # No next round is censored, not a failure to regain the lead.
             g[:,12:]=(1/(1+np.exp(-t[:,12:]))-y[i,4:])*(y[i,4:]>=0)
+            if lead:
+                # Teammate exits and first finisher delta. No reward for reclaiming the lead.
+                g[:,12:]=np.clip(t[:,12:]-y[i,4:],-1,1)
+                if big:g[:,9:12]*=2
             g/=len(i)
             dq=(g@u.T)*(1-q*q);dl=(dq@v.T)*(1-l*l)
             step+=1
