@@ -1,0 +1,42 @@
+import {rollout} from '../rollout/play.mjs';
+import {role} from '../neural/policy.mjs';
+import {actionVector,describe,pressure} from '../value/score.mjs';
+import {ally} from '../policy.mjs';
+
+export function group(o,m,base,late=false){
+  const r=role(o),n=o.hand.length;
+  if(o.opening||o.actions.length<3||n>8||o.actions.some(a=>a.ids?.length===n))return [];
+  const order=[1,2,3,4].map(i=>(o.seat+i)%5).filter(s=>o.counts[s]);
+  const friend=!!ally(o),threat=order.some(s=>o.counts[s]<=2);
+  if(late&&n>5&&!friend&&!threat&&r!==2)return [];
+  const known=o.heart??(r?o.seat:null);
+  const team=s=>known!==null&&((s===o.diamond||s===known)===!!r);
+  const all=o.actions.map((_,i)=>describe(o,m,i));
+  const p=pressure(o,m);
+  const ctx=[+!!o.last,+(o.heart===null),+friend,+(r===2),+threat,+(n<=4),+!!r,
+    +(o.diamond===o.seat),n,o.finish.length,o.counts[o.diamond],o.last?.cards.length??0,
+    p.bombs,p.pairs.length,...order.flatMap(s=>[o.counts[s],+team(s),m.passes[s],m.h.high[s]])];
+  while(ctx.length<30)ctx.push(0);
+  const items=[],keys=new Set();
+  function add(a){
+    const v=actionVector(a),k=v.join(',');
+    if(keys.has(k)||items.length===4)return;
+    keys.add(k);
+    items.push({i:a.index,v:[...ctx,...v]});
+  }
+  add(all[base]);
+  const best=score=>all.slice().sort((a,b)=>score(b)-score(a));
+  for(const a of all)if(!a.n)add(a);
+  add(best(a=>10*a.close+3*a.pair-4*a.split-a.power/25-2*a.bomb)[0]);
+  add(best(a=>a.power-6*a.split-4*a.bomb)[0]);
+  for(const a of best(a=>2*a.n-5*a.split-a.power/20))add(a);
+  return items.length>=3?items:[];
+}
+export function ranked(o,m,mode,models){
+  const r=role(o);
+  const base=rollout(o,m,r?'rollPolicy':'rollJoint',models);
+  const items=group(o,m,base.i,mode==='rollGatherLate');
+  if(!items.length)return base;
+  if(mode.startsWith('rollGather'))return {...base,options:items.slice(1).map(a=>({i:a.i,x:[r,items[0].v,a.v]}))};
+  throw Error('untrained ranking mode');
+}
