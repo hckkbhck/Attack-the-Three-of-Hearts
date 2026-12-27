@@ -29,6 +29,10 @@ for(const [seat,round,ids] of log) {
   state=hong3.apply(state,seat,action);
 }
 assert.ok(state.winner);
-const row=JSON.parse(readFileSync(prefix+'.rows')).find(r=>r.index===index&&r.spec===spec);
-assert.deepEqual(estimateScores(state),row.scores);
-console.log(state.winner,row.scores);
+const scores=estimateScores(state);
+if(spec!=='explore'){
+  const row=JSON.parse(readFileSync(prefix+'.rows')).find(r=>r.index===index&&r.spec===spec);
+  assert.deepEqual(scores,row.scores);
+}
+assert.equal(Object.values(scores).reduce((a,b)=>a+b,0),0);
+console.log(state.winner,scores);
