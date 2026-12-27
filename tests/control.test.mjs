@@ -29,3 +29,14 @@ test('opposite pass decision uses only public history and own hand',()=>{
   }
   assert.ok(checked>0);
 });
+
+import {permit} from '../ai/control/play.mjs';
+test('transition policy rejects lost lead or win-to-draw risk',()=>{
+  const t=Array(14).fill(0);
+  t[5]=10;
+  assert.ok(permit(t,1,'rollControlRisk'));
+  t[12]=10;
+  assert.ok(!permit(t,1,'rollControlRisk'));
+  t[5]=t[12]=0;t[7]=10;
+  assert.ok(!permit(t,1,'rollControlRisk'));
+});

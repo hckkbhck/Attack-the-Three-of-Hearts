@@ -57,6 +57,13 @@ for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15'
   for(const key of ['value91','value137','policy91','policy137'])
     models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
+if(set.endsWith('25')&&!train)for(const prefix of ['control','deepControl']){
+  if(prefix==='deepControl'&&!specs.some(s=>s.endsWith('/rollControlDeep')))continue;
+  for(const seed of [67,173]){
+    const k=prefix+seed;
+    models[k]=JSON.parse(readFileSync(file(k+'.json')));
+  }
+}
 if(set.endsWith('22'))for(const seed of [821,907]){
   const k='delta'+seed;
   models[k]=JSON.parse(readFileSync(file(k+'.json')));
