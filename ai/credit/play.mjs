@@ -36,5 +36,18 @@ export function credit(o,m,mode,models){
   const options=choices(o,m,base.i);
   if(!options.length)return base;
   if(mode==='rollCreditFit')return {...base,options};
-  throw Error('untrained');
+  const a=options[0].x[1].slice();
+  a[1]=1;
+  const prefix=mode.endsWith('Deep')?'deepControl':'control';
+  const score=x=>[67,173].reduce((sum,seed)=>{
+    const [points,win,self,mates,relay]=predict(models[prefix+seed],x);
+    return sum+(mode.endsWith('Self')?self:mode.endsWith('Team')?points+win:
+      points+win+.25*self+.35*mates+.1*relay);
+  },0);
+  let best=score(a),i=base.i;
+  for(const option of options){
+    const value=score(option.x[2]);
+    if(value>best){best=value;i=option.i;}
+  }
+  return i===base.i?base:{...base,i,keepChanged:true};
 }

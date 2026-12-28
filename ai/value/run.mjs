@@ -156,11 +156,11 @@ function make(initial,index,spec) {
     });
     squadFields.styles[focal]=set.endsWith('46')?'rollCreditFit':set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
   }
-  if(!train&&set.endsWith('46')&&spec.includes('Single')){
+  if(!train&&set.endsWith('46')&&/Single|Rest/.test(spec)){
     const side=spec.startsWith('red/');
     const seats=squadFields.styles.map((_,j)=>j).filter(j=>squadFields.red[j]===side);
     const focus=seats[Math.floor(index/16)%seats.length];
-    for(const j of seats)if(j!==focus)squadFields.styles[j]=side?'rollPolicy':'rollJoint';
+    for(const j of seats)if((j!==focus)!==spec.includes('Rest'))squadFields.styles[j]=side?'rollPolicy':'rollJoint';
   }
   if(train&&set.endsWith('19'))squadFields.styles[squadFields.seat]=set==='more19'?'rollGatherLate':'rollGather';
   if(set==='fit12'||set==='fit15')squadFields.styles[squadFields.seat]='rollCollect';
