@@ -42,13 +42,16 @@ if stage=='41':
 if int(stage)>=42:
     sets={'42':['pilot42','fit42','cal42'],'43':['dev42'],'44':['seal42'],'45':['confirm42']}
     sources={'42':['c8105d1'],'43':['paired horizon training'],'44':['frozen plans'],'45':['unchanged replication']}
+if int(stage)>=46:
+    sets={'46':['pilot46','fit46','cal46'],'47':['dev46'],'48':['seal46'],'49':['confirm46']}
+    sources={'46':['d14e522'],'47':['public teammate groups'],'48':['frozen roster comparisons'],'49':['independent replication']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
        if f.is_file() and not f.is_symlink() and f.suffix in allowed and f.name!='manifest.json'
        and (stage!='9' or f.name.startswith(('smoke9','dev9','pre.','C.json','wave2-wide.json','guard2-','G2.json','R.json','netSafe.json')) or f.suffix=='.private')
        and not any(f.name.startswith(x) for s in sets if int(s)>int(stage) for x in sets[s] if f.suffix!='.private')}
-manifest=dict(stage=stage,source='review/five-sequence' if int(stage)>=42 else 'review/five-rescue' if int(stage)>=38 else 'review/five-pairs' if int(stage)>=34 else 'review/five-shape' if int(stage)>=31 else 'review/five-lead' if int(stage)>=28 else 'review/five-control' if int(stage)>=25 else 'review/five-listwise' if int(stage)>=19 else 'review/five-budget' if int(stage)>=15 else 'review/five-response' if int(stage)>=12 else 'review/five-rollout',inputs=sources,files=files,
+manifest=dict(stage=stage,source='review/five-credit' if int(stage)>=46 else 'review/five-sequence' if int(stage)>=42 else 'review/five-rescue' if int(stage)>=38 else 'review/five-pairs' if int(stage)>=34 else 'review/five-shape' if int(stage)>=31 else 'review/five-lead' if int(stage)>=28 else 'review/five-control' if int(stage)>=25 else 'review/five-listwise' if int(stage)>=19 else 'review/five-budget' if int(stage)>=15 else 'review/five-response' if int(stage)>=12 else 'review/five-rollout',inputs=sources,files=files,
     python=platform.python_version(),numpy=numpy.__version__,arch=platform.machine(),
     node=subprocess.check_output(['node','--version'],text=True).strip(),
     splits={k:json.loads((root/(k+'.stats.json')).read_text()) for s in sets if int(s)<=int(stage) for k in sets[s]})
@@ -61,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
     d=Path(tmp)/'roll-data'
     for f,m in files.items():assert sha(d/f)==m['sha256']
     if int(stage)>=25:
-        if int(stage)>=26 and stage not in ('28','31','34','37','38','42'):
+        if int(stage)>=26 and stage not in ('28','31','34','37','38','42','46'):
             subprocess.run(['node','ai/control/verify.mjs',d],check=True,stdout=subprocess.DEVNULL)
     elif int(stage)>=22:
         subprocess.run(['node','ai/relative/verify.mjs',d],check=True,stdout=subprocess.DEVNULL)
@@ -74,6 +77,6 @@ with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
         for flags in [[],['--large']]:
             subprocess.run(['node','ai/rollout/verify.mjs',d,*flags,*(['--early'] if int(stage)>=13 else [])],check=True,stdout=subprocess.DEVNULL)
     tag=sets[stage][-1]
-    spec=manifest['splits'][tag]['specs'][0 if stage in ('25','28','31','34','37','38','42') else 1]
+    spec=manifest['splits'][tag]['specs'][0 if stage in ('25','28','31','34','37','38','42','46') else 1]
     subprocess.run(['node','--import','tsx','ai/squad/replay.mjs',d,tag,'17',spec],check=True,stdout=subprocess.DEVNULL)
     print('restored CRC and SHA256',len(files),sha(out),out.stat().st_size,tag,spec)

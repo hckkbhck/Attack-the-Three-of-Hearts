@@ -32,7 +32,7 @@ const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','pilot46','fit46','cal46','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -53,11 +53,11 @@ if(redTrial) {
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
-for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
+for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot46','fit46','cal46','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42','dev46','seal46','confirm46'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
   for(const key of ['value91','value137','policy91','policy137'])
     models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
-if(set.match(/25$|28$|31$|34$|38$|42$/)&&!train)for(const prefix of ['control','deepControl']){
+if(set.match(/25$|28$|31$|34$|38$|42$|46$/)&&!train)for(const prefix of ['control','deepControl']){
   if(prefix==='deepControl'&&!specs.some(s=>s.endsWith('Deep')))continue;
   for(const seed of [67,173]){
     const k=prefix+seed;
@@ -134,7 +134,7 @@ const links=[],rows=[],examples=[];
 const latency=new Map(specs.map(spec=>[spec,[]]));
 let games=0,steps=0,deals=0,simulated=0;
 const begin=performance.now();
-const limit=set.match(/25$|28$|31$|34$|38$|42$/)?1:league||['scale','extend'].includes(set)?3:2;
+const limit=set.match(/25$|28$|31$|34$|38$|42$|46$/)?1:league||['scale','extend'].includes(set)?3:2;
 function legacyLineup(index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
@@ -146,15 +146,21 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot46','fit46','cal46','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42','dev46','seal46','confirm46'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
   if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
-  if(train&&set.match(/25$|28$|31$|34$|38$|42$/)){
+  if(train&&set.match(/25$|28$|31$|34$|38$|42$|46$/)){
     const focal=squadFields.seat;
-    if(set==='late25'||set==='late28'||set==='late31'||set==='late34'||set==='fit38'||set==='fit42')squadFields.styles.forEach((style,j)=>{
+    if(set==='late25'||set==='late28'||set==='late31'||set==='late34'||set==='fit38'||set==='fit42'||set==='fit46')squadFields.styles.forEach((style,j)=>{
       if(j!==focal&&squadFields.red[j]===squadFields.red[focal])
         squadFields.styles[j]=squadFields.red[j]?['D','R'][index%2]:['G2','E','deep'][index%3];
     });
-    squadFields.styles[focal]=set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
+    squadFields.styles[focal]=set.endsWith('46')?'rollCreditFit':set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
+  }
+  if(!train&&set.endsWith('46')&&spec.includes('Single')){
+    const side=spec.startsWith('red/');
+    const seats=squadFields.styles.map((_,j)=>j).filter(j=>squadFields.red[j]===side);
+    const focus=seats[Math.floor(index/16)%seats.length];
+    for(const j of seats)if(j!==focus)squadFields.styles[j]=side?'rollPolicy':'rollJoint';
   }
   if(train&&set.endsWith('19'))squadFields.styles[squadFields.seat]=set==='more19'?'rollGatherLate':'rollGather';
   if(set==='fit12'||set==='fit15')squadFields.styles[squadFields.seat]='rollCollect';
@@ -251,12 +257,13 @@ async function play(batch) {
         if(move.options?.length && g.branches<limit) {
           // Only fork at the current decision, never select from the future.
           const chosen=move.options[(league?(Math.floor(g.index/25)+g.branches):(g.index+g.branches))%move.options.length];
-          const grouped=set.endsWith('19');
-          if(grouped)assert.ok([2,3].includes(move.options.length));
+          const grouped=set.endsWith('19')||set.endsWith('46');
+          if(grouped)assert.ok((set.endsWith('46')?[1,2,3]:[2,3]).includes(move.options.length));
           for(const option of grouped?move.options:[chosen]){
           const alt={...g,initialCounts:o.counts.slice(),parent:g,fork:g.log.length,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
             log:g.log.slice(),styles:g.styles.slice(),metrics:structuredClone(g.metrics)};
           alt.styles[g.seat]=g.back??continuation;
+          if(set.endsWith('46'))alt.depth=g.branches+1;
           if(set.endsWith('42')){
             alt.depth=(g.depth||0)+1;
             if(alt.depth<3)alt.styles[g.seat]='rollSeqFit'+alt.depth;
@@ -289,7 +296,11 @@ async function play(batch) {
           const next=a.log.slice(g.fork+1).find(step=>step[1]!==round);
           return next?Number(next[0]===seat):-1;
         };
-        if(set.endsWith('34')||set.endsWith('38')||set.endsWith('42')){
+        if(set.endsWith('46')){
+          const own=a=>Number(a.state.finish.includes(seat));
+          const mates=a=>a.state.finish.filter(j=>j!==seat&&a.red[j]===side).length;
+          examples.push([g.x,t-bt,Number(t>0)-Number(bt>0),f-bf,c-bc,bt,t,own(g)-own(g.parent),mates(g)-mates(g.parent)]);
+        } else if(set.endsWith('34')||set.endsWith('38')||set.endsWith('42')){
           const danger=a=>{
             const left=g.initialCounts.slice();
             for(let j=g.fork+1;j<a.log.length;j++){
