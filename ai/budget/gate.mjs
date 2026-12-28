@@ -1,7 +1,7 @@
 // The gate never receives sampled distributions, referee state or returns.
 export function features(a,b){return [...a.slice(0,30),...b.slice(17,30)];}
 export function predict(net,x){
-  if(x.length!==net.mean.length||![43,56,60].includes(x.length)||!x.every(Number.isFinite))throw Error('invalid gate input');
+  if(x.length!==net.mean.length||![43,56,60,91].includes(x.length)||!x.every(Number.isFinite))throw Error('invalid gate input');
   let h=x.map((v,i)=>(v-net.mean[i])/net.sd[i]);
   for(let j=0;j<6;j+=2){
     const w=net.arrays[j],z=net.arrays[j+1].slice();

@@ -39,5 +39,28 @@ export function keep(o,m,mode,models){
   const option=alternative(o,m,base.i,mode==='rollKeepLate');
   if(!option)return base;
   if(['rollKeepFit','rollKeepLate'].includes(mode))return {...base,options:[option]};
-  throw Error('untrained');
+  const [,a,b]=option.x;
+  const split=!!a[32],direction=split?-1:1;
+  const input=(split?b.concat(a.slice(30)):a.concat(b.slice(30))).concat(+split);
+  const allow=mode==='rollKeepAll'?split:[67,173].every(seed=>{
+    const net=models[(mode==='rollKeepDeep'?'deepControl':'control')+seed];
+    return prefer(predict(net,input),direction,mode,a[4]);
+  });
+  return allow?{...base,i:option.i,keepChanged:true}:base;
+}
+
+// All differences have the same orientation in the training file.
+export function prefer(t,sign,mode,short){
+  if(t.length!==49||!t.every(Number.isFinite))throw Error('bad distribution');
+  function prob(start,n){
+    const z=t.slice(start,start+n),mx=Math.max(...z),p=z.map(x=>Math.exp(x-mx));
+    const sum=p.reduce((a,b)=>a+b,0);
+    return p.map(x=>x/sum);
+  }
+  const p=prob(0,37),expect=j=>{const q=prob(j,3);return sign*(q[2]-q[0]);};
+  const gain=p.reduce((s,v,i)=>s+sign*(i-18)*v,0);
+  const win=expect(37),danger=expect(40),loss=expect(43);
+  if(mode==='rollKeepMean')return gain+3*win>.05;
+  const tail=p.reduce((s,v,i)=>s+Math.min(0,sign*(i-18)+3)*v,0);
+  return gain+.25*tail+2*win-loss+.1*expect(46)>.03&&win>=0&&(!short||danger<=0);
 }

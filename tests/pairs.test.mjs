@@ -29,3 +29,16 @@ test('pure pair choice uses only public history and own hand',()=>{
   }
   assert.ok(checked>0);
 });
+
+import {prefer} from '../ai/pairs/play.mjs';
+test('extreme score support, reversed order and exit veto',()=>{
+  const t=Array(49).fill(0);
+  t[36]=30;t[39]=10;
+  assert.ok(prefer(t,1,'rollKeepRisk',true));
+  assert.ok(!prefer(t,-1,'rollKeepMean',false));
+  t[42]=12;
+  assert.ok(!prefer(t,1,'rollKeepRisk',true));
+  t[0]=60;
+  assert.ok(prefer(t,-1,'rollKeepMean',false));
+  assert.throws(()=>prefer([],1,'rollKeepMean',false));
+});
