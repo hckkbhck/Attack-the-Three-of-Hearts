@@ -35,6 +35,7 @@ export function credit(o,m,mode,models){
   const base=rollout(o,m,role(o)?'rollPolicy':'rollJoint',models);
   const options=choices(o,m,base.i);
   if(!options.length)return base;
+  if(mode==='rollCreditHolderFit')return o.last&&o.counts[o.last.seat]>0&&!o.actions[base.i].ids?.length?{...base,options}:base;
   if(mode==='rollCreditFit')return {...base,options};
   const a=options[0].x[1].slice();
   a[1]=1;

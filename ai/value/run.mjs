@@ -154,7 +154,7 @@ function make(initial,index,spec) {
       if(j!==focal&&squadFields.red[j]===squadFields.red[focal])
         squadFields.styles[j]=squadFields.red[j]?['D','R'][index%2]:['G2','E','deep'][index%3];
     });
-    squadFields.styles[focal]=set.endsWith('46')?'rollCreditFit':set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
+    squadFields.styles[focal]=set.endsWith('46')?(process.env.HOLDER_FIT==='1'?'rollCreditHolderFit':'rollCreditFit'):set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
   }
   if(!train&&set.endsWith('46')&&/Single|Rest/.test(spec)){
     const side=spec.startsWith('red/');
