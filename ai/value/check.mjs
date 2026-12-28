@@ -11,7 +11,7 @@ const [dir,...tags]=process.argv.slice(2);
 for(const tag of tags) {
   const summary=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
   const focal=[];
-  if(['learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(summary.set)) {
+  if(['learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(summary.set)) {
     const {start}=await import('./deal.mjs');
     const {focal:pick}=await import('../red/protocol.mjs');
     const {table}=await import('../neural/protocol.mjs');

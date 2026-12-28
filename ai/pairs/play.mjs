@@ -38,6 +38,7 @@ export function keep(o,m,mode,models){
   const base=rollout(o,m,role(o)?'rollPolicy':'rollJoint',models);
   const option=alternative(o,m,base.i,mode==='rollKeepLate');
   if(!option)return base;
+  if(mode==='rollKeepRare')return option.x[1][32]?{...base,options:[option]}:base;
   if(['rollKeepFit','rollKeepLate'].includes(mode))return {...base,options:[option]};
   const [,a,b]=option.x;
   const split=!!a[32],direction=split?-1:1;

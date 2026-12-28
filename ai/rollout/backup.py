@@ -30,6 +30,9 @@ if int(stage)>=31:
 if int(stage)>=34:
     sets={'34':['fit34'],'35':['late34','cal34','dev34'],'36':['seal34']}
     sources={'34':['8fb1110'],'35':['fit34','late34','cal34'],'36':['frozen pair policies']}
+if stage=='37':
+    sets={'37':['rare34']}
+    sources={'37':['frozen rollJoint and rollPolicy, wait for an actual split']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
@@ -49,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
     d=Path(tmp)/'roll-data'
     for f,m in files.items():assert sha(d/f)==m['sha256']
     if int(stage)>=25:
-        if int(stage)>=26 and stage not in ('28','31','34'):
+        if int(stage)>=26 and stage not in ('28','31','34','37'):
             subprocess.run(['node','ai/control/verify.mjs',d],check=True,stdout=subprocess.DEVNULL)
     elif int(stage)>=22:
         subprocess.run(['node','ai/relative/verify.mjs',d],check=True,stdout=subprocess.DEVNULL)
@@ -62,6 +65,6 @@ with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(out) as z:
         for flags in [[],['--large']]:
             subprocess.run(['node','ai/rollout/verify.mjs',d,*flags,*(['--early'] if int(stage)>=13 else [])],check=True,stdout=subprocess.DEVNULL)
     tag=sets[stage][-1]
-    spec=manifest['splits'][tag]['specs'][0 if stage in ('25','28','31','34') else 1]
+    spec=manifest['splits'][tag]['specs'][0 if stage in ('25','28','31','34','37') else 1]
     subprocess.run(['node','--import','tsx','ai/squad/replay.mjs',d,tag,'17',spec],check=True,stdout=subprocess.DEVNULL)
     print('restored CRC and SHA256',len(files),sha(out),out.stat().st_size,tag,spec)

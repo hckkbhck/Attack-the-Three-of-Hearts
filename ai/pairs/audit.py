@@ -12,7 +12,7 @@ for root in sys.argv[1:]:
             assert k not in seen
             seen.add(k)
 print('unique seat partitions',len(seen))
-for tag in ('fit34','late34','cal34'):
+for tag in (['rare34'] if (d/'rare34.stats.json').exists() else ['fit34','late34','cal34']):
     stats=defaultdict(Counter)
     deals=list(map(json.loads,(d/f'{tag}.private').read_text().splitlines()))
     for p in range(4):
@@ -37,6 +37,7 @@ for tag in ('fit34','late34','cal34'):
             rank=lambda x:x%13+2 if x<52 else x-36
             counts=Counter(map(rank,hands[seat]))
             assert a[30]==1 and a[32]!=b[32]
+            if tag=='rare34':assert a[32]==1 and b[32]==0
             for log,vec,flag in [(l,a,f),(h,b,g)]:
                 card=log[pos][2][0]
                 assert card in hands[seat] and counts[rank(card)]==1+vec[32]
