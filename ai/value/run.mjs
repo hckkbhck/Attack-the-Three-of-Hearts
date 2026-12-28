@@ -32,7 +32,7 @@ const continuation=redTrial?'D':squad?'E':guard?'D':league?'C':'B';
 const train=specs.length===1&&specs[0]==='explore';
 const parts=Number(process.env.PARTS||1),part=Number(process.env.PART||0);
 assert.ok(sizes[set]&&sizes[set]%parts===0&&part>=0&&part<parts);
-assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(set));
+assert.ok(['smoke','smoke4','guardSmoke'].includes(set)||train===['pilot','scale','extend','wave1','wave2','guard1','guard2','learn6','scale6','redPilot','redMore','fit8','more8','fit9','more9','fit12','fit15','fit19','more19','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25'].includes(set));
 const file=name=>path(dir,name);
 const prefix=file(tag+'-'+part);
 const models={};
@@ -53,11 +53,11 @@ if(redTrial) {
   models.G2=JSON.parse(g);
   for(const key of specs) if(['R','R2'].includes(key)) models[key]=JSON.parse(readFileSync(file(key+'.json')));
 }
-for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
+for(const prefix of ['', 'wide']) if((!prefix&&['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42'].includes(set))||specs.some(s=>prefix?s.includes('/rollWide'):/\/roll(Value|Policy|Joint|Weighted)$/.test(s))) {
   for(const key of ['value91','value137','policy91','policy137'])
     models[prefix+key]=JSON.parse(readFileSync(file(prefix+key+'.json')));
 }
-if(set.match(/25$|28$|31$|34$|38$/)&&!train)for(const prefix of ['control','deepControl']){
+if(set.match(/25$|28$|31$|34$|38$|42$/)&&!train)for(const prefix of ['control','deepControl']){
   if(prefix==='deepControl'&&!specs.some(s=>s.endsWith('Deep')))continue;
   for(const seed of [67,173]){
     const k=prefix+seed;
@@ -134,7 +134,7 @@ const links=[],rows=[],examples=[];
 const latency=new Map(specs.map(spec=>[spec,[]]));
 let games=0,steps=0,deals=0,simulated=0;
 const begin=performance.now();
-const limit=set.match(/25$|28$|31$|34$|38$/)?1:league||['scale','extend'].includes(set)?3:2;
+const limit=set.match(/25$|28$|31$|34$|38$|42$/)?1:league||['scale','extend'].includes(set)?3:2;
 function legacyLineup(index,spec) {
   const seat=index%5;
   const pool=Math.floor(index/5)%4;
@@ -146,15 +146,15 @@ function legacyLineup(index,spec) {
 }
 function make(initial,index,spec) {
   const {seat,pool,styles}=league?lineup(index,spec,set==='wave2',guard):legacyLineup(index,spec);
-  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
+  const squadFields=neural?table(initial,index,spec,train,['fit12','dev12','seal12','fit15','dev15','trial15','seal15','confirm15','fit19','dev19','more19','trial19','seal19','dev22','seal22','rep22','pilot42','fit42','cal42','pilot38','fit38','cal38','rare34','fit34','late34','cal34','fit31','late31','cal31','fit28','late28','cal28','fit25','late25','cal25','dev25','seal25','dev28','seal28','dev31','seal31','dev34','seal34','dev38','seal38','confirm38','dev42','seal42','confirm42'].includes(set)):redTrial?redTable(initial,index,spec,train):squad?roster(initial,index,train?'E/'+['D','C','B','v5','rule'][pool]:spec):{};
   if(!redTrial&&squad&&train) squadFields.styles[squadFields.seat]='explore';
-  if(train&&set.match(/25$|28$|31$|34$|38$/)){
+  if(train&&set.match(/25$|28$|31$|34$|38$|42$/)){
     const focal=squadFields.seat;
-    if(set==='late25'||set==='late28'||set==='late31'||set==='late34'||set==='fit38')squadFields.styles.forEach((style,j)=>{
+    if(set==='late25'||set==='late28'||set==='late31'||set==='late34'||set==='fit38'||set==='fit42')squadFields.styles.forEach((style,j)=>{
       if(j!==focal&&squadFields.red[j]===squadFields.red[focal])
         squadFields.styles[j]=squadFields.red[j]?['D','R'][index%2]:['G2','E','deep'][index%3];
     });
-    squadFields.styles[focal]=set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
+    squadFields.styles[focal]=set.endsWith('42')?'rollSeqFit0':set.endsWith('38')?'rollRescueFit':set==='rare34'?'rollKeepRare':set.endsWith('34')?(set==='late34'?'rollKeepLate':'rollKeepFit'):set.endsWith('31')?(set==='late31'?'rollShapeLate':'rollShapeFit'):set.endsWith('28')?(set==='late28'?'rollLeadLate':'rollLeadFit'):set==='late25'?'rollControlLate':'rollControlFit';
   }
   if(train&&set.endsWith('19'))squadFields.styles[squadFields.seat]=set==='more19'?'rollGatherLate':'rollGather';
   if(set==='fit12'||set==='fit15')squadFields.styles[squadFields.seat]='rollCollect';
@@ -167,6 +167,11 @@ function apply(g,o,move) {
   const {action,fallback}=resolve(o,move.i);
   assert.ok(!fallback,'illegal move');
   const ids=action.ids??[],m=g.stats;
+  if(move.advance){
+    g.styles[seat]=move.advance;
+    const metric=g.metrics[seat];
+    metric.depth=(metric.depth||0)+1;
+  }
   if(move.keepChanged){
     const metric=g.metrics[seat];
     metric.keepChanged=(metric.keepChanged||0)+1;
@@ -251,6 +256,10 @@ async function play(batch) {
           const alt={...g,initialCounts:o.counts.slice(),parent:g,fork:g.log.length,x:option.x,m:structuredClone(g.m),stats:{...g.stats},
             log:g.log.slice(),styles:g.styles.slice(),metrics:structuredClone(g.metrics)};
           alt.styles[g.seat]=g.back??continuation;
+          if(set.endsWith('42')){
+            alt.depth=(g.depth||0)+1;
+            if(alt.depth<3)alt.styles[g.seat]='rollSeqFit'+alt.depth;
+          }
           g.branches++;
           if(grouped||g.branches===limit) g.styles[g.seat]=g.back??continuation;
           apply(alt,o,{i:option.i,us:0});
@@ -279,7 +288,7 @@ async function play(batch) {
           const next=a.log.slice(g.fork+1).find(step=>step[1]!==round);
           return next?Number(next[0]===seat):-1;
         };
-        if(set.endsWith('34')||set.endsWith('38')){
+        if(set.endsWith('34')||set.endsWith('38')||set.endsWith('42')){
           const danger=a=>{
             const left=g.initialCounts.slice();
             for(let j=g.fork+1;j<a.log.length;j++){
@@ -322,7 +331,7 @@ async function play(batch) {
         seat===state.diamond?'diamond':state.heartOwner===state.diamond?'vsSolo':'ordinary';
       rows.push({index:g.index,seat,role,score,policy:g.spec,pool:g.pool,...stats});
     }
-    const row=[g.index,g.parent?'branch':g.spec,g.log];
+    const row=[g.index,g.parent?(g.depth?'branch'+g.depth:'branch'):g.spec,g.log];
     if(!stream.write(JSON.stringify(row)+'\n')) await once(stream,'drain');
     games++;
     steps+=g.log.length;

@@ -30,7 +30,7 @@ for(const [seat,round,ids] of log) {
 }
 assert.ok(state.winner);
 const scores=estimateScores(state);
-if(spec!=='explore'){
+if(spec!=='explore'&&!spec.startsWith('branch')){
   const row=JSON.parse(readFileSync(prefix+'.rows')).find(r=>r.index===index&&r.spec===spec);
   assert.deepEqual(scores,row.scores);
 }
