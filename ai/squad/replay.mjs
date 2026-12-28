@@ -10,7 +10,7 @@ import {createDeck,cardLabel} from '../../engine/core/cards.ts';
 const [dir,tag,number,spec]=process.argv.slice(2);
 const index=Number(number);
 const stats=JSON.parse(readFileSync(dir+'/'+tag+'.stats.json'));
-assert.ok(Number.isInteger(index)&&index>=0&&index<stats.deals&&stats.specs.includes(spec));
+assert.ok(Number.isInteger(index)&&index>=0&&index<stats.deals&&(stats.specs.includes(spec)||stats.examples>0&&/^branch[123]?$/.test(spec)));
 const prefix=dir+'/'+tag+'-'+Math.floor(index*4/stats.deals);
 const lines=gunzipSync(readFileSync(prefix+'.gz')).toString().trim().split('\n');
 const [, ,log]=lines.map(s=>JSON.parse(s)).find(([i,s])=>i===index&&s===spec);
