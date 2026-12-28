@@ -38,7 +38,8 @@ export function alternative(o,m,i){
 }
 
 export function rescue(o,m,mode,models){
-  if(mode==="rollRescueOld")return keep(o,m,"rollKeepRisk",{...models,control67:models.old67,control173:models.old173});
+  if(mode==="rollRescueDuo"&&role(o)===2)return rollout(o,m,"rollPolicy",models);
+  if(mode==="rollRescueOld"||mode==="rollRescueDuo")return keep(o,m,"rollKeepRisk",{...models,control67:models.old67,control173:models.old173});
   const base=rollout(o,m,role(o)?'rollPolicy':'rollJoint',models);
   const option=alternative(o,m,base.i);
   if(!option)return base;
