@@ -46,12 +46,12 @@ for tag in sys.argv[2:]:
         print('|---'*5+'|')
         for key,v in values.items():
             if '/net' not in key and '/roll' not in key:continue
-            for base in ((['red/rollFirst'] if key.startswith('red/') else ['normal/rollFirst']) if tag.endswith('15') else []) + ((['red/rollPolicy'] if key.startswith('red/') else ['normal/rollJoint']) if tag.endswith(('12','15','19','22','25','28','31','34')) else []) + ([key.split('/')[0]+'/rollKeepAll'] if tag.endswith('34') else []) + (['red/D','red/R','red/netSafe'] if key.startswith('red/') else ['normal/G2','normal/netSafe']):
+            for base in ((['red/rollFirst'] if key.startswith('red/') else ['normal/rollFirst']) if tag.endswith('15') else []) + ((['red/rollPolicy'] if key.startswith('red/') else ['normal/rollJoint']) if tag.endswith(('12','15','19','22','25','28','31','34','38')) else []) + ([key.split('/')[0]+'/rollKeepAll'] if tag.endswith('34') else []) + ([key.split('/')[0]+'/rollRescueOld'] if tag.endswith('38') else []) + (['red/D','red/R','red/netSafe'] if key.startswith('red/') else ['normal/G2','normal/netSafe']):
                 if base==key or base not in values:continue
                 print('|'+key+' 减 '+base+'|'+'|'.join(ci([x-y for x,y in zip(v[j],values[base][j])]) for j in range(4))+'|')
         print()
 
-    if tag.endswith(('9','12','15','19','22','25','28','31','34')):
+    if tag.endswith(('9','12','15','19','22','25','28','31','34','38')):
         print('|策略|配对世界数|模拟动作数|改选次数|每次模拟平均步数|')
         print('|---'*5+'|')
         for key,rows in groups.items():

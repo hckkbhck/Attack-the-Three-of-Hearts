@@ -12,7 +12,7 @@ for tag in sys.argv[2:]:
         with gzip.open(root.with_suffix('.gz'),'rt') as f:
             paths={(i,s):log for i,s,log in map(json.loads,f)}
         for (i,s),row in rows.items():
-            if 'rollKeep' not in s:continue
+            if 'rollKeep' not in s and 'rollRescue' not in s:continue
             red=s.startswith('red/')
             ref='red/rollPolicy' if red else 'normal/rollJoint'
             old,new=paths[i,ref],paths[i,s]
