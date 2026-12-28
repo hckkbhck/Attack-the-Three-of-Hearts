@@ -36,6 +36,9 @@ if stage=='37':
 if int(stage)>=38:
     sets={'38':['pilot38','fit38','cal38'],'39':['dev38'],'40':['seal38']}
     sources={'38':['8aabaf5','stage36 training and stage37'],'39':['stage38 plus train-only samples'],'40':['frozen rescue lineups']}
+if stage=='41':
+    sets={'41':['confirm38']}
+    sources={'41':['stage40 unchanged ordinary policy and frozen baseline']}
 sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 allowed={'.json','.verify','.rows','.gz','.fit','.samples','.links','.log','.txt','.audit','.latency','.private','.pool','.md'}
 files={f.name:dict(sha256=sha(f),bytes=f.stat().st_size) for f in sorted(root.iterdir())
