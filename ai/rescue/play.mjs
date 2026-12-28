@@ -1,3 +1,4 @@
+import {keep} from "../pairs/play.mjs";
 import {predict} from '../budget/gate.mjs';
 import {role} from '../neural/policy.mjs';
 import {rollout} from '../rollout/play.mjs';
@@ -37,9 +38,26 @@ export function alternative(o,m,i){
 }
 
 export function rescue(o,m,mode,models){
+  if(mode==="rollRescueOld")return keep(o,m,"rollKeepRisk",{...models,control67:models.old67,control173:models.old173});
   const base=rollout(o,m,role(o)?'rollPolicy':'rollJoint',models);
   const option=alternative(o,m,base.i);
   if(!option)return base;
   if(mode==='rollRescueFit')return {...base,options:[option]};
-  throw Error('untrained');
+  const [r,a,b]=option.x;
+  if(r===2&&mode!=='rollRescueOpen')return base;
+  if(b[32]&&b[31]>=20||a[36]&&!b[36])return base;
+  const input=a.concat(b.slice(30),b[31]-a[31]);
+  const prefix=mode.endsWith('Deep')?'deepControl':'control';
+  const ok=[67,173].every(seed=>accept(predict(models[prefix+seed],input),mode,a[4]));
+  return ok?{...base,i:option.i,keepChanged:true}:base;
+}
+
+export function accept(t,mode,threat){
+  if(t.length!==7||!t.every(Number.isFinite))throw Error('invalid rescue prediction');
+  const sigmoid=x=>1/(1+Math.exp(-x));
+  const risk=sigmoid(t[4])-sigmoid(t[3]);
+  const utility=t[1]+.9*t[2]-.25*t[5];
+  if(mode==='rollRescueGuard')return threat&&risk<-.005&&utility>0&&t[2]>=0;
+  if(threat&&risk>.003)return false;
+  return utility>.025&&t[0]>(mode.endsWith('Deep')?0:-1.25);
 }

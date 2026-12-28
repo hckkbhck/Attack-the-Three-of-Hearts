@@ -29,3 +29,10 @@ test('short-hand intervention uses only public history and own hand',()=>{
   }
   assert.ok(checked>0);
 });
+
+import {accept} from '../ai/rescue/play.mjs';
+test('terminal utility and risk both constrain rescue decisions',()=>{
+  assert.equal(accept([0,0,0,1,-1,0,5],'rollRescueGuard',true),false);
+  assert.equal(accept([0,1,1,-1,1,0,0],'rollRescueOpen',true),false);
+  assert.equal(accept([0,1,1,1,-1,0,0],'rollRescueGuard',true),true);
+});
