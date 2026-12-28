@@ -29,3 +29,11 @@ test('multi-step intervention uses only public history and own hand',()=>{
   }
   assert.ok(checked>0);
 });
+
+import {approve} from '../ai/sequence/play.mjs';
+test('same initial trigger and independent continuation veto',()=>{
+  const z=[-.2,0,0,.2,.1,0,0,0,0];
+  assert.equal(approve([z,z],0),true);
+  assert.equal(approve([z,z],1),false);
+  assert.equal(approve([z,Array(9).fill(0)],0),false);
+});

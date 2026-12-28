@@ -168,6 +168,7 @@ function apply(g,o,move) {
   assert.ok(!fallback,'illegal move');
   const ids=action.ids??[],m=g.stats;
   if(move.advance){
+    g.styles=g.styles.map(s=>s.startsWith("rollSeq")?"rollDone":s);
     g.styles[seat]=move.advance;
     const metric=g.metrics[seat];
     metric.depth=(metric.depth||0)+1;

@@ -44,5 +44,23 @@ export function sequence(o,m,mode,models){
   const option=alternative(o,m,base.i,depth);
   if(!option)return base;
   if(mode.startsWith('rollSeqFit'))return {...base,options:[option]};
-  throw Error('untrained');
+  const [,a,b]=option.x;
+  const stem=mode.replace(/[12]$/,'');
+  const prefix=stem.endsWith('Deep')?'deepControl':'control';
+  const length=stem==='rollSeqOnce'?1:stem==='rollSeqTwo'?2:3;
+  const reconsider=stem.includes('Replan');
+  if(!depth||reconsider){
+    const estimates=[67,173].map(seed=>predict(models[prefix+seed],a.concat(b.slice(30),depth)));
+    if(!approve(estimates,depth)){
+      return depth?{...base,advance:'rollDone'}:base;
+    }
+  }
+  return {...base,i:option.i,keepChanged:true,advance:depth+1===length?'rollDone':stem+(depth+1)};
+}
+
+// Fixed lengths share exactly the same initial trigger. Subsequent votes use
+// only newly observed information. A negative vote ends the plan.
+export function approve(estimates,depth){
+  const k=depth===0?3:0;
+  return estimates.every(t=>t[k]+t[k+1]+.12*t[k+2]>.035&&t[k+1]>-.01);
 }
