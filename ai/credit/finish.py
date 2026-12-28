@@ -27,7 +27,13 @@ for tag in sys.argv[2:]:
             x,y=final(a);u,v=final(b)
             old,new=[sum(rows[i,t]['scores'][j] for j in team) for t in (base,s)]
             kind='pass-to-play' if not a[k][2] else 'play-to-pass' if not b[k][2] else 'play-to-play'
-            for key in ['all',kind]:
+            keys=['all',kind]
+            if kind=='pass-to-play':
+                holder=next(j for j,_,ids in reversed(a[:k]) if ids)
+                assert holder in team and holder!=actor
+                count=(10 if (holder-deals[i][0])%5==4 else 11)-sum(len(ids) for j,_,ids in a[:k] if j==holder)
+                keys.append('holderOut' if count==0 else 'holderShort' if count<=2 else 'holderLong')
+            for key in keys:
                 stats[s,key].update(n=1,selfExit=u-x,otherExits=v-y,points=new-old,wins=int(new>0)-int(old>0),
                     mateGainScoreLoss=int(v>y and new<old),mateLossScoreGain=int(v<y and new>old))
     for key,c in sorted(stats.items()):print(tag,*key,dict(c))
